@@ -17,10 +17,10 @@ object NotificationHelper {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "FeedBlocker",
+                context.getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             )
-            channel.description = "Уведомление о статусе блокировки ленты"
+            channel.description = context.getString(R.string.notification_channel_description)
 
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(channel)
@@ -37,11 +37,11 @@ object NotificationHelper {
         )
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("FeedBlocker активен")
-            .setContentText("Лента рекомендаций блокируется")
+            .setContentTitle(context.getString(R.string.notification_active_title))
+            .setContentText(context.getString(R.string.notification_active_body))
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setOngoing(true)
-            .addAction(0, "Пауза на 5 минут", pausePendingIntent)
+            .addAction(0, context.getString(R.string.notification_pause_action), pausePendingIntent)
             .build()
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -50,8 +50,8 @@ object NotificationHelper {
 
     fun showPausedNotification(context: Context) {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setContentTitle("FeedBlocker на паузе")
-            .setContentText("Блокировка отключена на 5 минут")
+            .setContentTitle(context.getString(R.string.notification_paused_title))
+            .setContentText(context.getString(R.string.notification_paused_body))
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setOngoing(true)
             .build()

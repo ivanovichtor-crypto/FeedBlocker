@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import androidx.annotation.StringRes
 
 /**
  * У чистого Android нет единого системного экрана "Автозапуск" —
@@ -33,24 +34,21 @@ object AutoStartHelper {
         return false
     }
 
-    /** Короткая подсказка, актуальная для текущего производителя устройства. */
-    fun hintForCurrentDevice(): String {
-        val manufacturer = Build.MANUFACTURER.lowercase()
+    /**
+     * UI copy stays in the default and English resources. This helper only selects a resource
+     * for the current manufacturer; it has no dependency on AccessibilityService recognition.
+     */
+    @StringRes
+    fun hintResourceForManufacturer(manufacturer: String = Build.MANUFACTURER): Int {
+        val maker = manufacturer.lowercase(java.util.Locale.ROOT)
         return when {
-            manufacturer.contains("xiaomi") ->
-                "На MIUI/HyperOS: Настройки → Приложения → Управление приложениями → FeedBlocker → Автозапуск — включите."
-            manufacturer.contains("huawei") || manufacturer.contains("honor") ->
-                "На EMUI/MagicOS: Диспетчер телефона → Автозапуск приложений → FeedBlocker — включите вручную и разрешите «Автозапуск», «Дополнительный запуск» и «Работу в фоне»."
-            manufacturer.contains("oppo") || manufacturer.contains("realme") || manufacturer.contains("oneplus") ->
-                "На ColorOS/OxygenOS: Настройки → Батарея → Автозапуск приложений → FeedBlocker — включите."
-            manufacturer.contains("vivo") ->
-                "На Funtouch/OriginOS: i Управление → Автозапуск → FeedBlocker — включите."
-            manufacturer.contains("meizu") ->
-                "На Flyme: Настройки → Приложения → Автозапуск → FeedBlocker — включите."
-            manufacturer.contains("samsung") ->
-                "На One UI отдельного экрана автозапуска нет: откройте настройки приложения → Батарея → выберите «Без ограничений», чтобы систему не выгружала FeedBlocker из фона."
-            else ->
-                "Если после перезагрузки телефона блокировка перестаёт работать — поищите в настройках телефона пункт «Автозапуск» или «Диспетчер приложений» и разрешите FeedBlocker запускаться в фоне."
+            maker.contains("xiaomi") -> R.string.manufacturer_xiaomi
+            maker.contains("huawei") || maker.contains("honor") -> R.string.manufacturer_huawei
+            maker.contains("oppo") || maker.contains("realme") || maker.contains("oneplus") -> R.string.manufacturer_oppo
+            maker.contains("vivo") -> R.string.manufacturer_vivo
+            maker.contains("meizu") -> R.string.manufacturer_meizu
+            maker.contains("samsung") -> R.string.manufacturer_samsung
+            else -> R.string.manufacturer_generic
         }
     }
 

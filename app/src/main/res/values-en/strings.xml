@@ -1,0 +1,100 @@
+<resources>
+    <string name="app_name">FeedBlocker</string>
+    <string name="accessibility_service_description">Blocks recommendation feeds in TikTok and YouTube Shorts to help you avoid endless scrolling.</string>
+
+    <!-- Home -->
+    <string name="tagline">Less feed. More life.</string>
+    <string name="help_button">How to set up</string>
+    <string name="help_button_description">How to set up FeedBlocker</string>
+    <string name="protection_on_title">Protection is on</string>
+    <string name="protection_on_body">Recommendation feeds are blocked</string>
+    <string name="protection_paused_title">Protection is paused</string>
+    <string name="protection_paused_body">Temporary feed access is open</string>
+    <string name="protection_off_title">Protection is off</string>
+    <string name="protection_off_body">Enable accessibility to get started</string>
+    <string name="stat_today_label">TODAY · FEED TIME</string>
+    <string name="stat_today_accessibility">Today in recommendation feeds: %1$s</string>
+    <string name="feed_time_note">Counts a 5-minute allowance each time you open a feed.</string>
+    <string name="period_week">This week</string>
+    <string name="period_month">This month</string>
+    <string name="period_year">This year</string>
+    <string name="period_accessibility">%1$s: %2$s</string>
+    <string name="budget_label">DAILY TIME BUDGET</string>
+    <string name="budget_coming_soon">IN DEVELOPMENT</string>
+    <string name="budget_title">A daily limit, on your terms</string>
+    <string name="budget_body">A daily feed budget is in development. One allowance will cover full feeds and 5-minute unlocks, until the next day.</string>
+    <string name="budget_lock_short">LOCKED UNTIL TOMORROW</string>
+    <string name="budget_accessible">Daily feed budget</string>
+    <string name="budget_remaining">%1$s left</string>
+    <string name="budget_remaining_compact">%1$s left</string>
+    <string name="budget_left_label">AVAILABLE TODAY</string>
+    <string name="budget_almost_gone">Almost used up</string>
+    <string name="budget_exhausted">That’s all for today</string>
+    <string name="budget_exhausted_body">Your limit is used up. Tomorrow, %1$s will be available again.</string>
+    <string name="budget_used">Used</string>
+    <string name="budget_limit">Daily limit</string>
+    <string name="budget_used_of_limit">%1$s of %2$s</string>
+    <string name="budget_progress_accessibility">Used %1$s of your %2$s daily budget</string>
+    <string name="budget_reset_detail">Your new daily budget</string>
+    <string name="budget_renewed">A new day. A fresh start.</string>
+    <string name="access_open_title">Open the feed</string>
+    <string name="access_five_minutes">for 5 minutes</string>
+    <string name="access_button_description">Open the feed for 5 minutes</string>
+    <string name="access_open_note">No need to turn off protection</string>
+    <string name="paused_title">Feed is open now</string>
+    <string name="paused_body">Protection returns in %1$s</string>
+    <string name="paused_label">TEMPORARY ACCESS</string>
+    <string name="paused_automatic">Ends automatically</string>
+
+    <!-- Durations -->
+    <plurals name="duration_hours">
+        <item quantity="one">%d hour</item>
+        <item quantity="other">%d hours</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="hours_short">h</string>
+    <string name="minutes_short">min</string>
+    <string name="value_hm">%1$d h %2$d</string>
+    <string name="compact_hm">%1$d h %2$d min</string>
+    <string name="compact_hours">%1$d h</string>
+    <string name="compact_minutes">%1$d min</string>
+
+    <!-- Setup -->
+    <string name="setup_close_description">Close help</string>
+    <string name="setup_eyebrow">GETTING STARTED</string>
+    <string name="setup_title">A quieter feed starts here</string>
+    <string name="setup_intro">Protection starts automatically once the accessibility service is enabled. There’s no separate switch in the app — you grant access once in system settings.</string>
+    <string name="setup_step_one_title">Allow restricted settings</string>
+    <string name="setup_step_one_body">This app was installed outside Google Play, so Android 13 and later may hide its accessibility switch. Open App settings → the three-dot menu at the top right → Allow restricted settings → Confirm. You can’t enable the service without this step.</string>
+    <string name="setup_step_two_title">Enable accessibility</string>
+    <string name="setup_step_two_body">Settings → Accessibility → Downloaded apps → FeedBlocker. Turn on the switch at the top. Without it, the app can’t detect TikTok feeds or YouTube Shorts. The button below opens this section.</string>
+    <string name="setup_step_three_title">Allow notifications</string>
+    <string name="setup_step_three_body">If Android asks for notification permission, allow it. From a notification you can take a 5-minute pause. It ends automatically and the status returns to “FeedBlocker active”.</string>
+    <string name="setup_step_four_title">Remove battery restrictions</string>
+    <string name="setup_step_four_body">In App settings, open Battery → Unrestricted. Otherwise Android may stop the service in the background or overnight.</string>
+    <string name="setup_step_five_title">Allow auto-start</string>
+    <string name="setup_step_five_body">Phones from many manufacturers have a separate auto-start screen. Without this, your phone may unload FeedBlocker and blocking may stop. Auto-start will try to open the right screen for your device. %1$s If it doesn’t open, App settings will appear instead — look for the option there.</string>
+    <string name="setup_note">No account. No tracking. Everything stays on your device.</string>
+    <string name="setup_app_settings">App settings</string>
+    <string name="setup_auto_start">Auto-start</string>
+    <string name="setup_accessibility">Accessibility settings</string>
+    <string name="manufacturer_xiaomi">On MIUI and HyperOS: Settings → Apps → Manage apps → FeedBlocker → Autostart. Turn it on.</string>
+    <string name="manufacturer_huawei">On EMUI and MagicOS: Phone Manager → App launch → FeedBlocker. Allow Auto-launch, Secondary launch, and Run in background.</string>
+    <string name="manufacturer_oppo">On ColorOS and OxygenOS: Settings → Battery → App startup manager → FeedBlocker. Allow it to start automatically.</string>
+    <string name="manufacturer_vivo">On Funtouch and OriginOS: i Manager → Auto-start → FeedBlocker. Turn it on.</string>
+    <string name="manufacturer_meizu">On Flyme: Settings → Apps → Auto-start → FeedBlocker. Turn it on.</string>
+    <string name="manufacturer_samsung">One UI has no separate auto-start screen. In App settings, open Battery and choose Unrestricted so your phone doesn’t unload FeedBlocker in the background.</string>
+    <string name="manufacturer_generic">If blocking stops after a restart, look in your phone settings for Auto-start or App Manager, then allow FeedBlocker to run in the background.</string>
+
+    <!-- Status notification: UI copy only; feed recognition is unchanged. -->
+    <string name="notification_channel_name">Protection status</string>
+    <string name="notification_channel_description">Current status of recommendation feed blocking</string>
+    <string name="notification_active_title">FeedBlocker is active</string>
+    <string name="notification_active_body">Recommendation feeds are blocked</string>
+    <string name="notification_pause_action">Pause for 5 minutes</string>
+    <string name="notification_paused_title">FeedBlocker is paused</string>
+    <string name="notification_paused_body">Blocking is off for 5 minutes</string>
+</resources>

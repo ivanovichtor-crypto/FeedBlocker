@@ -1,4 +1,104 @@
 <resources>
     <string name="app_name">FeedBlocker</string>
     <string name="accessibility_service_description">Блокирует ленту рекомендаций в TikTok и YouTube Shorts, помогая избежать бесконечного скроллинга.</string>
+
+    <!-- Home -->
+    <string name="tagline">Меньше ленты. Больше жизни.</string>
+    <string name="help_button">Как настроить</string>
+    <string name="help_button_description">Как настроить FeedBlocker</string>
+    <string name="protection_on_title">Защита включена</string>
+    <string name="protection_on_body">Ленты рекомендаций блокируются</string>
+    <string name="protection_paused_title">Защита на паузе</string>
+    <string name="protection_paused_body">У вас открыт временный доступ к ленте</string>
+    <string name="protection_off_title">Защита выключена</string>
+    <string name="protection_off_body">Включите специальные возможности, чтобы начать</string>
+    <string name="stat_today_label">СЕГОДНЯ · ВРЕМЯ В ЛЕНТЕ</string>
+    <string name="stat_today_accessibility">Сегодня в лентах рекомендаций: %1$s</string>
+    <string name="feed_time_note">Учитываем по 5 минут за каждое открытие ленты.</string>
+    <string name="period_week">Эта неделя</string>
+    <string name="period_month">Этот месяц</string>
+    <string name="period_year">Этот год</string>
+    <string name="period_accessibility">%1$s: %2$s</string>
+    <string name="budget_label">ДНЕВНОЙ БЮДЖЕТ</string>
+    <string name="budget_coming_soon">В РАЗРАБОТКЕ</string>
+    <string name="budget_title">Дневной предел — по вашим правилам</string>
+    <string name="budget_body">Дневной бюджет ленты в разработке. Один лимит будет действовать и для полной ленты, и для пятиминутного доступа — до следующего дня.</string>
+    <string name="budget_lock_short">ЗАФИКСИРОВАН ДО ЗАВТРА</string>
+    <string name="budget_accessible">Дневной бюджет ленты</string>
+    <string name="budget_remaining">Осталось %1$s</string>
+    <string name="budget_remaining_compact">Осталось %1$s</string>
+    <string name="budget_left_label">ДОСТУПНО СЕГОДНЯ</string>
+    <string name="budget_almost_gone">Почти исчерпан</string>
+    <string name="budget_exhausted">На сегодня всё</string>
+    <string name="budget_exhausted_body">Лимит израсходован. Завтра снова будет доступно %1$s.</string>
+    <string name="budget_used">Израсходовано</string>
+    <string name="budget_limit">Лимит на день</string>
+    <string name="budget_used_of_limit">%1$s из %2$s</string>
+    <string name="budget_progress_accessibility">Израсходовано %1$s из %2$s дневного бюджета</string>
+    <string name="budget_renewed">Новый день. Можно начать снова.</string>
+    <string name="budget_reset_detail">Бюджет на новый день</string>
+    <string name="access_open_title">Открыть ленту</string>
+    <string name="access_five_minutes">на 5 минут</string>
+    <string name="access_button_description">Открыть ленту на 5 минут</string>
+    <string name="access_open_note">Без снятия защиты вручную</string>
+    <string name="paused_title">Лента сейчас открыта</string>
+    <string name="paused_body">Защита вернётся через %1$s</string>
+    <string name="paused_label">ВРЕМЕННЫЙ ДОСТУП</string>
+    <string name="paused_automatic">Завершится автоматически</string>
+
+    <!-- Durations -->
+    <plurals name="duration_hours">
+        <item quantity="one">%d час</item>
+        <item quantity="few">%d часа</item>
+        <item quantity="many">%d часов</item>
+        <item quantity="other">%d часа</item>
+    </plurals>
+    <plurals name="duration_minutes">
+        <item quantity="one">%d минуту</item>
+        <item quantity="few">%d минуты</item>
+        <item quantity="many">%d минут</item>
+        <item quantity="other">%d минуты</item>
+    </plurals>
+    <string name="hours_short">ч</string>
+    <string name="minutes_short">мин</string>
+    <string name="value_hm">%1$d ч %2$d</string>
+    <string name="compact_hm">%1$d ч %2$d мин</string>
+    <string name="compact_hours">%1$d ч</string>
+    <string name="compact_minutes">%1$d мин</string>
+
+    <!-- Setup -->
+    <string name="setup_close_description">Закрыть справку</string>
+    <string name="setup_eyebrow">ПЕРЕД НАЧАЛОМ</string>
+    <string name="setup_title">Тихая лента начинается здесь</string>
+    <string name="setup_intro">Защита запускается автоматически, когда сервис специальных возможностей включён. Отдельного переключателя в приложении нет — доступ один раз выдаётся в системных настройках.</string>
+    <string name="setup_step_one_title">Разрешить ограниченные настройки</string>
+    <string name="setup_step_one_body">Приложение установлено не из Google Play, поэтому Android начиная с 13-й версии может скрывать переключатель специальных возможностей. Откройте «Настройки приложения» → меню из трёх точек справа вверху → «Разрешить ограниченные настройки» → подтвердите. Без этого шага включить сервис не получится.</string>
+    <string name="setup_step_two_title">Включить специальные возможности</string>
+    <string name="setup_step_two_body">Настройки → Специальные возможности → Скачанные приложения → FeedBlocker. Включите верхний переключатель. Без него приложение не видит ленту TikTok и YouTube Shorts. Кнопка ниже откроет этот раздел.</string>
+    <string name="setup_step_three_title">Разрешить уведомления</string>
+    <string name="setup_step_three_body">Если система спросит разрешение на уведомления — разрешите. В уведомлении можно поставить паузу на 5 минут: она закончится сама, а статус вернётся к «FeedBlocker активен».</string>
+    <string name="setup_step_four_title">Снять ограничения батареи</string>
+    <string name="setup_step_four_body">В настройках приложения откройте «Батарея» → «Без ограничений». Иначе Android может остановить сервис в фоне или ночью.</string>
+    <string name="setup_step_five_title">Разрешить автозапуск</string>
+    <string name="setup_step_five_body">На телефонах не от Google часто есть отдельный экран автозапуска. Без него система может выгружать FeedBlocker из фона, и блокировка перестанет работать. Кнопка «Автозапуск» попробует открыть нужный экран автоматически. %1$s Если он не открылся, откроется страница приложения — ищите нужный пункт там.</string>
+    <string name="setup_note">Без аккаунта. Без отслеживания. Всё работает на устройстве.</string>
+    <string name="setup_app_settings">Настройки приложения</string>
+    <string name="setup_auto_start">Автозапуск</string>
+    <string name="setup_accessibility">Специальные возможности</string>
+    <string name="manufacturer_xiaomi">На MIUI и HyperOS: Настройки → Приложения → Управление приложениями → FeedBlocker → Автозапуск. Включите его.</string>
+    <string name="manufacturer_huawei">На EMUI и MagicOS: Диспетчер телефона → Автозапуск приложений → FeedBlocker. Разрешите «Автозапуск», «Дополнительный запуск» и работу в фоне.</string>
+    <string name="manufacturer_oppo">На ColorOS и OxygenOS: Настройки → Батарея → Автозапуск приложений → FeedBlocker. Включите его.</string>
+    <string name="manufacturer_vivo">На Funtouch и OriginOS: i Управление → Автозапуск → FeedBlocker. Включите его.</string>
+    <string name="manufacturer_meizu">На Flyme: Настройки → Приложения → Автозапуск → FeedBlocker. Включите его.</string>
+    <string name="manufacturer_samsung">В One UI отдельного экрана автозапуска нет. В настройках приложения откройте «Батарея» и выберите «Без ограничений», чтобы система не выгружала FeedBlocker из фона.</string>
+    <string name="manufacturer_generic">Если после перезагрузки телефона блокировка перестаёт работать, поищите в настройках пункт «Автозапуск» или «Диспетчер приложений» и разрешите FeedBlocker запускаться в фоне.</string>
+
+    <!-- Status notification: UI copy only; feed recognition is unchanged. -->
+    <string name="notification_channel_name">Статус защиты</string>
+    <string name="notification_channel_description">Текущее состояние блокировки ленты рекомендаций</string>
+    <string name="notification_active_title">FeedBlocker активен</string>
+    <string name="notification_active_body">Лента рекомендаций блокируется</string>
+    <string name="notification_pause_action">Пауза на 5 минут</string>
+    <string name="notification_paused_title">FeedBlocker на паузе</string>
+    <string name="notification_paused_body">Блокировка отключена на 5 минут</string>
 </resources>

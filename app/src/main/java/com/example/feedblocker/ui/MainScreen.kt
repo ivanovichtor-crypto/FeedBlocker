@@ -1,399 +1,208 @@
 package com.example.feedblocker.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
 import com.example.feedblocker.ScreenTimeCounter
 import com.example.feedblocker.ui.theme.FeedBlockerTheme
-import com.example.feedblocker.ui.theme.Mint
+import com.example.feedblocker.ui.theme.FeedTokens
+import com.example.feedblocker.ui.theme.LocalFeedColors
 
 /**
- * Главный экран в минималистичном стиле Apple:
- *  - сверху — заголовок и кнопка помощи "i";
- *  - по центру — карточка «Экранное время» (день / неделя / месяц / год);
- *  - внизу — единственное действие: «Включить ленту на 5 минут».
- *
- * Кнопки «Снять паузу» больше нет: пауза всегда заканчивается сама через
- * 5 минут (и тем самым корректно учитывается счётчиком — одно включение
- * ленты = ровно +5 минут экранного времени).
+ * Home = masthead, actual protection state, the feed-time ledger, and access control.
+ * The daily budget is an informational, explicitly planned feature; a disabled or empty
+ * preview never masquerades as a configured limit. The only callback on this screen which
+ * changes state is onPauseClick, wired to the existing PauseController in MainActivity.
  */
 @Composable
 fun MainScreen(
     modifier: Modifier = Modifier,
     pauseRemainingMs: Long,
+    protection: ProtectionState,
     screenTime: ScreenTimeCounter.Snapshot,
     onEnableServiceClick: () -> Unit,
     onOpenBatterySettingsClick: () -> Unit,
     onOpenAutoStartClick: () -> Unit,
-    onPauseClick: () -> Unit
+    onPauseClick: () -> Unit,
 ) {
-    val isPaused = pauseRemainingMs > 0L
-    val colors = MaterialTheme.colorScheme
-    var showSetupHelp by remember { mutableStateOf(false) }
+    HomeContent(
+        modifier = modifier,
+        pauseRemainingMs = pauseRemainingMs,
+        protection = protection,
+        screenTime = screenTime,
+        onEnableServiceClick = onEnableServiceClick,
+        onOpenBatterySettingsClick = onOpenBatterySettingsClick,
+        onOpenAutoStartClick = onOpenAutoStartClick,
+        onPauseClick = onPauseClick,
+    )
+}
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(colors.background)
-            .padding(horizontal = 24.dp, vertical = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                Text(
-                    text = "FeedBlocker",
-                    fontSize = 28.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.onBackground
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Меньше ленты, больше контроля",
-                    fontSize = 15.sp,
-                    color = colors.onSurfaceVariant
-                )
-            }
-            HelpButton(onClick = { showSetupHelp = true })
-        }
+/**
+ * Internal seam for previewing proposed budget states. Production [MainScreen] never supplies
+ * a configured budget: the shipped screen always uses the honest, informational placeholder.
+ */
+@Composable
+internal fun HomeContent(
+    modifier: Modifier = Modifier,
+    pauseRemainingMs: Long,
+    protection: ProtectionState,
+    screenTime: ScreenTimeCounter.Snapshot,
+    onEnableServiceClick: () -> Unit,
+    onOpenBatterySettingsClick: () -> Unit,
+    onOpenAutoStartClick: () -> Unit,
+    onPauseClick: () -> Unit,
+    budgetPreview: BudgetPreview = BudgetPreview.NotConfigured,
+) {
+    var showSetupHelp by rememberSaveable { mutableStateOf(false) }
+    val colors = LocalFeedColors.current
 
-        // Счётчик экранного времени — по центру экрана.
-        Box(
+    Box(modifier.fillMaxSize().background(colors.background)) {
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ScreenTimeCard(screenTime = screenTime)
-        }
-
-        // Единственное действие на экране. Пока идёт пауза — только
-        // обратный отсчёт, кнопки нет (пауза закончится сама).
-        if (isPaused) {
-            Text(
-                text = "Лента включится через ${formatRemaining(pauseRemainingMs)}",
-                fontSize = 14.sp,
-                color = colors.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-        } else {
-            Button(
-                onClick = onPauseClick,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Mint,
-                    contentColor = colors.onPrimary
-                )
+                    .widthIn(max = 624.dp)
+                    .padding(horizontal = FeedTokens.gutter)
+                    .padding(top = 16.dp, bottom = 18.dp),
             ) {
-                Text(
-                    text = "Включить ленту на 5 минут",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                Masthead(onHelpClick = { showSetupHelp = true })
+                Spacer(Modifier.height(22.dp))
+                ProtectionStrip(state = protection)
+                Spacer(Modifier.height(26.dp))
+                UsageLedger(screenTime = screenTime)
+                Spacer(Modifier.height(18.dp))
+                BudgetPanel(preview = budgetPreview)
+                Spacer(Modifier.height(26.dp))
+                AccessControl(
+                    remainingMillis = pauseRemainingMs,
+                    onPauseClick = onPauseClick,
                 )
             }
         }
     }
 
     if (showSetupHelp) {
-        SetupHelpDialog(
+        SetupGuide(
             onDismiss = { showSetupHelp = false },
             onOpenAccessibility = onEnableServiceClick,
             onOpenAppSettings = onOpenBatterySettingsClick,
-            onOpenAutoStart = onOpenAutoStartClick
+            onOpenAutoStart = onOpenAutoStartClick,
         )
     }
 }
 
-/**
- * Карточка «Экранное время» в духе Apple: спокойная поверхность,
- * скругление 28 dp, крупная типографика, тонкий разделитель и три
- * второстепенных периода (неделя / месяц / год) под главным значением.
- */
-@Composable
-private fun ScreenTimeCard(screenTime: ScreenTimeCounter.Snapshot) {
-    val colors = MaterialTheme.colorScheme
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(28.dp),
-        colors = CardDefaults.cardColors(containerColor = colors.surface),
-        border = BorderStroke(1.dp, colors.outline.copy(alpha = 0.6f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = "ЭКРАННОЕ ВРЕМЯ · СЕГОДНЯ",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 1.2.sp,
-                color = colors.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = ScreenTimeCounter.format(screenTime.dayMillis),
-                fontSize = 44.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface
-            )
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = 20.dp),
-                thickness = 0.5.dp,
-                color = colors.outline.copy(alpha = 0.6f)
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
-            ) {
-                PeriodMetric("НЕДЕЛЯ", ScreenTimeCounter.format(screenTime.weekMillis))
-                PeriodMetric("МЕСЯЦ", ScreenTimeCounter.format(screenTime.monthMillis))
-                PeriodMetric("ГОД", ScreenTimeCounter.format(screenTime.yearMillis))
-            }
-        }
-    }
-}
+private val PreviewUsage = ScreenTimeCounter.Snapshot(
+    dayMillis = 25 * 60_000L,
+    weekMillis = 290 * 60_000L,
+    monthMillis = 800 * 60_000L,
+    yearMillis = 6_950 * 60_000L,
+)
 
+/** Render symmetric states with the intended theme, including in host screenshot tests. */
 @Composable
-private fun PeriodMetric(label: String, value: String) {
-    val colors = MaterialTheme.colorScheme
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = 0.8.sp,
-            color = colors.onSurfaceVariant
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = value,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.onSurface
-        )
-    }
-}
-
-@Composable
-private fun HelpButton(onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(Mint.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "i",
-                fontWeight = FontWeight.Bold,
-                fontSize = 16.sp,
-                color = Mint
-            )
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Как настроить",
-            fontSize = 11.sp,
-            color = colors.onSurfaceVariant,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun SetupHelpDialog(
-    onDismiss: () -> Unit,
-    onOpenAccessibility: () -> Unit,
-    onOpenAppSettings: () -> Unit,
-    onOpenAutoStart: () -> Unit
+private fun ScreenPreview(
+    dark: Boolean,
+    protection: ProtectionState = ProtectionState.On,
+    time: ScreenTimeCounter.Snapshot = PreviewUsage,
+    pause: Long = 0L,
+    budget: BudgetPreview = BudgetPreview.NotConfigured,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Dialog(onDismissRequest = onDismiss) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            colors = CardDefaults.cardColors(containerColor = colors.surface)
-        ) {
-            Column(
-                modifier = Modifier
-                    .padding(20.dp)
-                    .verticalScroll(rememberScrollState())
-            ) {
-                Text(
-                    text = "Настройка FeedBlocker",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                    color = colors.onSurface
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Защита работает автоматически, как только сервис доступности включён в системных настройках — отдельного переключателя в приложении нет. Разрешения нужно выдать вручную, один раз — используйте кнопки внизу.",
-                    fontSize = 13.sp,
-                    color = colors.onSurfaceVariant,
-                    lineHeight = 18.sp
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                HelpStep(
-                    number = "1",
-                    title = "Разрешить ограниченные настройки",
-                    body = "Приложение установлено не из Google Play, поэтому Android (начиная с 13-й версии) по умолчанию скрывает переключатель доступности для него. Откройте настройки приложения (кнопка ниже) → нажмите на три точки в правом верхнем углу → «Разрешить ограниченные настройки» → подтвердите. Без этого шага включить сервис доступности не получится."
-                )
-                HelpStep(
-                    number = "2",
-                    title = "Специальные возможности",
-                    body = "Настройки → Специальные возможности → Скачанные приложения → FeedBlocker. Включите верхний тумблер. Без этого приложение не видит ленту TikTok и YouTube Shorts. Открыть этот экран можно кнопкой «Специальные возможности» ниже."
-                )
-                HelpStep(
-                    number = "3",
-                    title = "Уведомления",
-                    body = "Если система спросит разрешение на уведомления — разрешите. Через них можно поставить паузу на 5 минут; она закончится автоматически, а уведомление вернётся в состояние «FeedBlocker активен»."
-                )
-                HelpStep(
-                    number = "4",
-                    title = "Батарея",
-                    body = "В настройках приложения (кнопка «Настройки приложения» ниже) откройте Батарея → «Без ограничений». Иначе Android может остановить сервис в фоне или ночью."
-                )
-                HelpStep(
-                    number = "5",
-                    title = "Автозапуск",
-                    body = "Отдельный экран для этого есть почти на всех телефонах не от Google — Xiaomi, Huawei/Honor, Oppo/Realme/OnePlus, Vivo и др. Без включённого автозапуска система может выгружать FeedBlocker из фона, и блокировка перестанет работать. Кнопка «Автозапуск» ниже попробует открыть нужный экран автоматически; " + autoStartHint() + " Если кнопка ничего не открыла — откроется страница приложения, ищите пункт вручную."
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onOpenAppSettings,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Настройки приложения")
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = onOpenAutoStart,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Автозапуск")
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = onOpenAccessibility,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = colors.onPrimary)
-                ) {
-                    Text("Специальные возможности")
-                }
-                TextButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.align(Alignment.End)
-                ) {
-                    Text("Закрыть")
-                }
-            }
+    FeedBlockerTheme(darkTheme = dark) {
+        androidx.compose.material3.Surface(color = com.example.feedblocker.ui.theme.LocalFeedColors.current.background) {
+            HomeContent(
+                modifier = Modifier.fillMaxSize(),
+                pauseRemainingMs = pause,
+                protection = protection,
+                screenTime = time,
+                onEnableServiceClick = {},
+                onOpenBatterySettingsClick = {},
+                onOpenAutoStartClick = {},
+                onPauseClick = {},
+                budgetPreview = budget,
+            )
         }
     }
 }
 
+/** Preview-only demos of the future budget contract. Never passed a configured budget in prod. */
+@Preview(locale = "ru", name = "Home • Dark", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 1100)
 @Composable
-private fun HelpStep(number: String, title: String, body: String) {
-    val colors = MaterialTheme.colorScheme
-    Row(modifier = Modifier.padding(bottom = 14.dp)) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(Mint.copy(alpha = 0.2f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(number, fontWeight = FontWeight.Bold, color = Mint, fontSize = 13.sp)
-        }
-        Spacer(modifier = Modifier.size(10.dp))
-        Column {
-            Text(title, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(body, fontSize = 13.sp, color = colors.onSurfaceVariant, lineHeight = 18.sp)
-        }
+private fun HomeDarkPreview() = ScreenPreview(dark = true)
+
+@Preview(locale = "ru", name = "Home • Light", showBackground = true, backgroundColor = 0xFFF3F6EF, widthDp = 360, heightDp = 1100)
+@Composable
+private fun HomeLightPreview() = ScreenPreview(dark = false)
+
+@Preview(locale = "ru", name = "Protection off • Small phone", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 320, heightDp = 568)
+@Composable
+private fun HomeSmallOffPreview() = ScreenPreview(
+    dark = true, protection = ProtectionState.Off,
+    time = ScreenTimeCounter.Snapshot(0L, 0L, 0L, 0L),
+)
+
+@Preview(locale = "ru", name = "Paused • Large text", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 1040, fontScale = 1.6f)
+@Composable
+private fun HomePausedLargePreview() = ScreenPreview(
+    dark = true, protection = ProtectionState.Paused, pause = 272_000L,
+)
+
+@Preview(locale = "ru", name = "Future budget • Remaining", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 1150)
+@Composable
+private fun FutureBudgetRemainingPreview() = ScreenPreview(
+    dark = true, budget = BudgetPreview.Configured(limitMinutes = 20, usedMinutes = 5),
+)
+
+@Preview(locale = "ru", name = "Future budget • Nearly exhausted", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 1150)
+@Composable
+private fun FutureBudgetLowPreview() {
+    FeedBlockerTheme(darkTheme = true) {
+        BudgetPanel(BudgetPreview.Configured(limitMinutes = 20, usedMinutes = 18))
     }
 }
 
-/** Короткая подсказка под конкретный производитель телефона (см. AutoStartHelper). */
-private fun autoStartHint(): String =
-    com.example.feedblocker.AutoStartHelper.hintForCurrentDevice()
-
-private fun formatRemaining(ms: Long): String {
-    val totalSec = (ms / 1000).coerceAtLeast(0)
-    val min = totalSec / 60
-    val sec = totalSec % 60
-    return "%d:%02d".format(min, sec)
+@Preview(locale = "ru", name = "Future budget • Exhausted", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 480)
+@Composable
+private fun FutureBudgetExhaustedPreview() {
+    FeedBlockerTheme(darkTheme = true) {
+        BudgetPanel(BudgetPreview.Configured(limitMinutes = 20, usedMinutes = 20))
+    }
 }
 
-@Preview(showBackground = true)
+@Preview(locale = "ru", name = "Future budget • Daily reset", showBackground = true, backgroundColor = 0xFF09120F, widthDp = 360, heightDp = 480)
 @Composable
-private fun MainScreenPreview() {
-    FeedBlockerTheme {
-        MainScreen(
-            pauseRemainingMs = 0,
-            screenTime = ScreenTimeCounter.Snapshot(
-                dayMillis = 85 * 60_000L,
-                weekMillis = 320 * 60_000L,
-                monthMillis = 1100 * 60_000L,
-                yearMillis = 9600 * 60_000L
-            ),
-            onEnableServiceClick = {},
-            onOpenBatterySettingsClick = {},
-            onOpenAutoStartClick = {},
-            onPauseClick = {}
-        )
+private fun FutureBudgetResetPreview() {
+    FeedBlockerTheme(darkTheme = true) {
+        BudgetPanel(BudgetPreview.Configured(limitMinutes = 20, usedMinutes = 0, reset = true))
+    }
+}
+
+@Preview(name = "Future budget • English light", locale = "en", showBackground = true, backgroundColor = 0xFFF3F6EF, widthDp = 360, heightDp = 520)
+@Composable
+private fun FutureBudgetEnglishPreview() {
+    FeedBlockerTheme(darkTheme = false) {
+        BudgetPanel(BudgetPreview.Configured(limitMinutes = 45, usedMinutes = 10))
     }
 }
