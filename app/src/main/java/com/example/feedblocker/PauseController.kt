@@ -3,27 +3,25 @@ package com.example.feedblocker
 import android.content.Context
 
 /**
- * Единая точка «включить ленту на 5 минут».
+ * Единая точка «включить ленту»: кнопка на главном экране и действие в уведомлении.
  *
- * Вызывается и с главного экрана (кнопка «Включить ленту на 5 минут»),
- * и из уведомления (действие «Пауза на 5 минут»). Одним действием:
- *  1) ставит паузу блокировки на 5 минут;
- *  2) добавляет ровно 5 минут к счётчику экранного времени
- *     (ScreenTimeCounter) — так счётчик «оптимизируется»: одно нажатие
- *     = +5 минут во все периоды;
- *  3) планирует автоматический возврат уведомления в «FeedBlocker
- *     активен», когда пауза закончится (кнопки «Снять паузу» больше нет).
+ * Временный доступ оплачивается из общего дневного бюджета TikTok и YouTube Shorts:
+ * обычно 5 минут, но не больше остатка. Бюджет списывается и пауза выставляется одной
+ * атомарной записью (DailyBudgetStore.grantAccess). Если бюджета нет или доступ уже
+ * открыт, ничего не меняется и возвращается null.
  */
 object PauseController {
 
-    /** Длительность паузы — ровно 5 минут. */
-    const val DURATION_MS: Long = 5 * 60 * 1000L
+    /** Стандартная длительность временного доступа. */
+    const val DURATION_MS: Long = DailyBudgetRules.GRANT_MINUTES * 60_000L
 
-    fun start(context: Context) {
-        PrefsHelper.setPause(context, DURATION_MS)
-        ScreenTimeCounter.add(context, DURATION_MS)
+    /** Возвращает выданный доступ или null, если бюджет не позволил его выдать. */
+    fun start(context: Context): DailyBudgetGrant? {
+        val grant = DailyBudgetStore.grantAccess(context) ?: return null
+        ScreenTimeCounter.add(context, grant.grantedMillis)
         PauseEndScheduler.schedule(context)
         NotificationHelper.showPausedNotification(context)
+        return grant
     }
 
     /**

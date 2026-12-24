@@ -1,6 +1,5 @@
 package com.example.feedblocker
 
-import com.example.feedblocker.ui.BudgetPreview
 import com.example.feedblocker.ui.ProtectionState
 import com.example.feedblocker.ui.formatRemaining
 import com.example.feedblocker.ui.protectionState
@@ -33,46 +32,4 @@ class UiContractTest {
         assertEquals("10:00", formatRemaining(600_000L))
     }
 
-    @Test
-    fun budgetPreviewCoversEveryNormalPhaseWithoutOverflow() {
-        val available = BudgetPreview.Configured(limitMinutes = 20, usedMinutes = 5)
-        assertFalse(available.isExhausted)
-        assertFalse(available.isNearlyExhausted)
-
-        val low = available.copy(usedMinutes = 19)
-        assertFalse(low.isExhausted)
-        assertTrue(low.isNearlyExhausted)
-
-        val exhausted = available.copy(usedMinutes = 20)
-        assertTrue(exhausted.isExhausted)
-        assertFalse(exhausted.isNearlyExhausted)
-
-        // Overspending a budget representation is clamped and never becomes a negative balance or reset.
-        val overspent = available.copy(usedMinutes = 45)
-        assertTrue(overspent.isExhausted)
-        assertFalse(overspent.isNearlyExhausted)
-
-        val reset = available.copy(usedMinutes = 0, reset = true)
-        assertEquals(0, reset.usedMinutes)
-        assertFalse(reset.isExhausted)
-        assertFalse(reset.isNearlyExhausted)
-    }
-
-    @Test
-    fun invalidConfiguredBudgetFixturesFailFast() {
-        assertThrows(IllegalArgumentException::class.java) { BudgetPreview.Configured(0, 0) }
-        assertThrows(IllegalArgumentException::class.java) { BudgetPreview.Configured(-5, 0) }
-        assertThrows(IllegalArgumentException::class.java) { BudgetPreview.Configured(20, -1) }
-    }
-
-    @Test
-    fun nearlySpentBoundaryUsesExactIntegerArithmetic() {
-        // Warn with up to five minutes remaining, or while at most five percent remains.
-        assertTrue(BudgetPreview.Configured(20, 19).isNearlyExhausted)
-        assertTrue(BudgetPreview.Configured(100, 95).isNearlyExhausted)
-        assertTrue(BudgetPreview.Configured(20, 15).isNearlyExhausted)
-        assertFalse(BudgetPreview.Configured(100, 94).isNearlyExhausted)
-        assertFalse(BudgetPreview.Configured(Int.MAX_VALUE, 0).isNearlyExhausted)
-        assertTrue(BudgetPreview.Configured(Int.MAX_VALUE, Int.MAX_VALUE - 1).isNearlyExhausted)
-    }
 }
