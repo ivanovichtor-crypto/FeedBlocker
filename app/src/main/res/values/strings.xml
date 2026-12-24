@@ -6,7 +6,7 @@
     <string name="tagline">Меньше ленты. Больше жизни.</string>
     <string name="help_button">Как настроить</string>
     <string name="help_button_description">Как настроить FeedBlocker</string>
-    <string name="protection_on_title">Защита включена</string>
+    <string name="protection_on_title">Защита активна</string>
     <string name="protection_on_body">Ленты рекомендаций блокируются</string>
     <string name="protection_paused_title">Защита на паузе</string>
     <string name="protection_paused_body">У вас открыт временный доступ к ленте</string>
