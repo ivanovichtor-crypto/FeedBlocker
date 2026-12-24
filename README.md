@@ -14,15 +14,16 @@ It works offline without an account, analytics, ads or trackers, and processes a
 - Estimated feed usage statistics for **day / week / month / year**, based on granted temporary-access time rather than actual viewing time.
 - Russian and English interface.
 - Russian and English keyword support for TikTok feed detection.
+- Simple, minimal interface with light and dark theme.
 - No internet permission, account, analytics, advertising or tracking SDKs.
 
 ## How it works
 
-FeedBlocker uses Android's **AccessibilityService** — the same system API that powers screen readers for visually impaired users. The [Privacy and security](#privacy-and-security) section explains what this permission allows and what FeedBlocker actually does with it.
+FeedBlocker uses Android's **AccessibilityService** — the same system API that powers screen readers for visually impaired users. The [Security & Privacy](#security--privacy) section explains what this permission allows and what FeedBlocker actually does with it.
 
 The service is configured (via `accessibility_service_config.xml`) to receive events only from TikTok (`com.zhiliaoapp.musically`) and YouTube (`com.google.android.youtube`); events from other packages are ignored. Within those apps it inspects the active window's accessibility node tree for specific interface markers. When it detects the TikTok recommendation tab — "Рекомендации" or "For You" — it switches you to the Friends tab ("Друзья" or "Friends"), or, if that fails, performs the system Back action. When it detects the YouTube Shorts player container, it performs Back immediately.
 
-Detection is based on visible text labels and view IDs, so it is heuristic. Russian and English keywords are included, but other interface languages, redesigned layouts or future app versions may not be recognised until the markers in the code are updated. TikTok and YouTube periodically change their internal layout; if blocking stops working after an update, that's expected. PRs with updated IDs or keywords are welcome.
+Detection is based on visible text labels and view IDs, so it is heuristic. Russian and English keywords are included for TikTok; YouTube Shorts detection uses its view ID. Other interface languages, redesigned layouts or future app versions may not be recognised until the markers in the code are updated. TikTok and YouTube periodically change their internal layout; if blocking stops working after an update, that's expected. PRs with updated IDs or keywords are welcome.
 
 ## Daily Feed Budget
 
@@ -38,7 +39,20 @@ FeedBlocker 1.5 adds a single daily budget shared by TikTok recommendations and 
 - **What is counted.** The budget counts **temporary-access time granted**, not actual time spent watching feeds. The same granted duration is added to the Estimated feed usage counter (normally 5 minutes, or less when the remaining budget is below 5 minutes).
 - **Device-local limitation.** Changing the device clock or timezone can change the local date and affect budget reset/lock state or temporary-access expiry. This is a device-local convenience budget, not tamper-proof enforcement.
 
-## Privacy and security
+## Setup and permissions
+
+- **Automatic protection.** Protection is always on while the FeedBlocker accessibility service is enabled in system settings. There is no separate in-app on/off toggle; the app does not switch protection on or off by itself.
+- **"i" button.** Opens a short setup guide with dedicated buttons: one opens system **Accessibility settings** (required once, Android won't let apps enable this permission programmatically), the other opens the app's own **Settings page** (for battery/autostart exceptions on MIUI, Huawei, Oppo, etc.).
+- **Temporary access.** The home screen and the persistent notification offer temporary feed access. A successful grant starts the access window and adds the granted duration to Estimated feed usage. The access always ends by itself — there is no "resume early" button — and the notification quietly returns to "FeedBlocker active" when it expires (scheduled via `AlarmManager`).
+- **Estimated feed usage.** A card on the home screen shows estimated feed usage in hours and minutes for **day / week / month / year**. The counter adds the granted duration each time temporary access is started (normally 5 minutes, or less when the remaining budget is below 5 minutes); it does not measure actual time spent watching. Counters are stored locally (`SharedPreferences`) and reset on period change: local midnight for the day, Sunday→Monday midnight (ISO week) for the week, the 1st of the month for the month, and January 1 for the year.
+
+If Accessibility isn't enabled yet, the home screen shows a short reminder pointing at the "i" button — protection won't silently fail without an explanation.
+
+**Android 13+ note:** because the APK is installed outside Google Play, Android may hide the accessibility switch. In App settings, open the three-dot menu and choose **Allow restricted settings** before enabling the service.
+
+**Permissions.** FeedBlocker requests only `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`, and binds its service with `BIND_ACCESSIBILITY_SERVICE`. It does not request internet, network-state, overlay or foreground-service permissions. See [Security & Privacy](#security--privacy) for details.
+
+## Security & Privacy
 
 This section describes FeedBlocker 1.5 as implemented in this repository. It explains what the AccessibilityService permission allows in Android, what FeedBlocker actually does, and where those claims can be checked in the source. It is not a security certification.
 
@@ -66,8 +80,8 @@ FeedBlocker has no account, no server and no analytics, advertising or tracking 
 - **Not transmitted by the app.** The merged manifest declares no `INTERNET` or network-state permission; the declared dependencies contain no analytics, advertising, networking or tracking SDKs; and the app code contains no HTTP, socket or WebView calls. This build has no channel for sending accessibility information off the device.
 - **Logs.** The service writes short diagnostic messages to Android's system log (Logcat): fixed status messages about starting, stopping and detection, not text taken from the inspected screen. Debug builds only also log package name, event type and duration for a slow event.
 - **What is stored locally.** Two app-private `SharedPreferences` files:
-  - `feed_blocker_prefs` — `pause_until` and `pause_total` for the current temporary-access window (when it ends and the duration granted: normally 5 minutes, possibly less near the budget limit), plus the daily budget state: local date, limit in minutes, used minutes and a locked flag.
-  - `screen_time_prefs` — four numeric usage totals and four period keys (local day, ISO week, month, year) for the Estimated feed usage display (day/week/month/year). Each successful temporary-access grant adds the granted duration to these totals; the counter does not record what you viewed or measure actual viewing time.
+  - `feed_blocker_prefs` — `pause_until` and `pause_total` for the current temporary-access window (when it ends and the duration granted: normally 5 minutes, possibly less near the budget limit), plus the daily budget keys stored by `DailyBudgetStore`: `daily_budget_date` (local calendar date), `daily_budget_limit_minutes`, `daily_budget_used_minutes` and `daily_budget_locked`. A successful grant commits the updated budget state together with `pause_until` and `pause_total` in one `SharedPreferences` edit.
+  - `screen_time_prefs` — four numeric usage totals (`st_day_value`, `st_week_value`, `st_month_value`, `st_year_value`) and four period keys (`st_day_period`, `st_week_period`, `st_month_period`, `st_year_period`: local day, ISO week, month, year) for the Estimated feed usage display (day/week/month/year). Each successful temporary-access grant adds the granted duration to these totals; the counter does not record what you viewed or measure actual viewing time.
 - **Android backup.** The manifest sets `allowBackup="true"` and defines no backup exclusions, so Android may include those two preference files in a device backup when backup is enabled. This is an operating-system feature, not a network transmission by FeedBlocker, and the files contain no accessibility information.
 
 **Permissions.** The source manifest declares only:
@@ -104,20 +118,9 @@ Independent analysis is welcome. You can, for example, examine an APK with [Exod
 
 These are possible ways to check the app, not audits that FeedBlocker has completed. FeedBlocker does not claim to have passed either tool, and no third-party security audit or certification is claimed. If you find a discrepancy between this documentation and the code, please open an [Issue](../../issues).
 
-## Setup and permissions
+## What happens after a reboot
 
-- **Automatic protection.** Protection is always on while the FeedBlocker accessibility service is enabled in system settings. There is no separate in-app on/off toggle; the app does not switch protection on or off by itself.
-- **"i" button.** Opens a short setup guide with dedicated buttons: one opens system **Accessibility settings** (required once, Android won't let apps enable this permission programmatically), the other opens the app's own **Settings page** (for battery/autostart exceptions on MIUI, Huawei, Oppo, etc.).
-- **Temporary access.** The home screen and the persistent notification offer temporary feed access. A successful grant starts the access window and adds the granted duration to Estimated feed usage. The access always ends by itself — there is no "resume early" button — and the notification quietly returns to "FeedBlocker active" when it expires (scheduled via `AlarmManager`).
-- **Estimated feed usage.** A card on the home screen shows estimated feed usage in hours and minutes for **day / week / month / year**. The counter adds the granted duration each time temporary access is started (normally 5 minutes, or less when the remaining budget is below 5 minutes); it does not measure actual time spent watching. Counters are stored locally (`SharedPreferences`) and reset on period change: local midnight for the day, Sunday→Monday midnight (ISO week) for the week, the 1st of the month for the month, and January 1 for the year.
-
-If Accessibility isn't enabled yet, the home screen shows a short reminder pointing at the "i" button — protection won't silently fail without an explanation.
-
-**Android 13+ note:** because the APK is installed outside Google Play, Android may hide the accessibility switch. In App settings, open the three-dot menu and choose **Allow restricted settings** before enabling the service.
-
-**What happens after a reboot.** Android automatically re-binds an AccessibilityService that was already enabled in system settings — the app doesn't need to do anything for that. The only thing that doesn't survive a reboot is the ongoing notification (it's a regular notification, not tied to a foreground service), so `BootReceiver` quietly re-shows it if protection should be active. It never opens `MainActivity` on boot.
-
-**Permissions.** FeedBlocker requests only `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`, and binds its service with `BIND_ACCESSIBILITY_SERVICE`. It does not request internet, network-state, overlay or foreground-service permissions. See [Privacy and security](#privacy-and-security) for details.
+Android automatically re-binds an AccessibilityService that was already enabled in system settings — the app doesn't need to do anything for that. The only thing that doesn't survive a reboot is the ongoing notification (it's a regular notification, not tied to a foreground service), so `BootReceiver` quietly re-shows it if protection should be active. It never opens `MainActivity` on boot.
 
 ## Installation
 
@@ -125,7 +128,7 @@ If Accessibility isn't enabled yet, the home screen shows a short reminder point
 2. Download the latest `.apk` file.
 3. Install it manually (you may need to allow "Install from unknown sources" for your file manager/browser).
 4. Open the app and tap the **i** button for a step-by-step guide.
-5. On Android 13+, allow restricted settings if the accessibility switch is hidden.
+5. On Android 13+, allow restricted settings if the accessibility switch is hidden (see [Setup and permissions](#setup-and-permissions)).
 6. Enable the Accessibility service and, if prompted, allow notifications and remove battery restrictions (especially important on Xiaomi/MIUI/HyperOS, Huawei, Oppo).
 7. On phones with a separate auto-start screen, allow FeedBlocker to start automatically.
 
@@ -176,6 +179,7 @@ FeedBlocker помогает оставить TikTok для общения с д
 - Оценка использования ленты за **день / неделю / месяц / год** по выданному времени временного доступа, а не по фактическому времени просмотра.
 - Русский и английский интерфейс.
 - Русские и английские ключевые слова для распознавания ленты TikTok.
+- Простой минималистичный интерфейс со светлой и тёмной темой.
 - Нет разрешения на интернет, аккаунта, аналитики, рекламы и трекинговых SDK.
 
 ### Как это работает
@@ -184,7 +188,7 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 Сервис настроен (в `accessibility_service_config.xml`) получать события только от TikTok (`com.zhiliaoapp.musically`) и YouTube (`com.google.android.youtube`); события других пакетов игнорируются. Внутри этих приложений он проверяет дерево узлов доступности активного окна на определённые метки интерфейса. Обнаружив вкладку рекомендаций TikTok — «Рекомендации» или «For You», — он переключает на вкладку «Друзья» («Друзья» или «Friends») либо, если это не удалось, выполняет системное действие «Назад». Обнаружив контейнер плеера YouTube Shorts, он сразу выполняет «Назад».
 
-Распознавание основано на видимых текстовых подписях и view ID, поэтому является эвристическим. Русские и английские ключевые слова включены, но другие языки интерфейса, изменённая вёрстка или будущие версии приложений могут не распознаваться, пока метки в коде не обновят. TikTok и YouTube периодически меняют внутреннюю структуру; если блокировка перестала работать после обновления, это ожидаемо. PR с обновлёнными ID или ключевыми словами приветствуются.
+Распознавание основано на видимых текстовых подписях и view ID, поэтому является эвристическим. Русские и английские ключевые слова включены для TikTok; YouTube Shorts распознаётся по view ID. Другие языки интерфейса, изменённая вёрстка или будущие версии приложений могут не распознаваться, пока метки в коде не обновят. TikTok и YouTube периодически меняют внутреннюю структуру; если блокировка перестала работать после обновления, это ожидаемо. PR с обновлёнными ID или ключевыми словами приветствуются.
 
 ### Дневной бюджет ленты
 
@@ -199,6 +203,19 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 - **Ежедневный сброс.** Бюджет сбрасывается по локальной календарной дате устройства; новый день начинается с лимита по умолчанию 120 минут, нулевого расхода и снова доступного изменения лимита.
 - **Что учитывается.** Бюджет считает **выданное время временного доступа**, а не фактическое время просмотра лент. Та же выданная длительность добавляется в счётчик оценки использования ленты (обычно 5 минут или меньше, если остаток бюджета меньше 5 минут).
 - **Локальное ограничение.** Изменение часов или часового пояса устройства может изменить локальную дату и повлиять на сброс/фиксацию бюджета или окончание временного доступа. Это удобный локальный бюджет на устройстве, а не защита от изменений.
+
+### Настройка и разрешения
+
+- **Автоматическая защита.** Защита всегда активна, пока сервис специальных возможностей FeedBlocker включён в системных настройках. Отдельного переключателя в приложении нет; приложение само не включает и не выключает защиту.
+- **Кнопка «i».** Открывает краткую инструкцию с кнопками для перехода в системные **Специальные возможности** (нужно один раз, Android не позволяет включить это разрешение программно) и в **Настройки приложения** (для исключений батареи/автозапуска на MIUI, Huawei, Oppo и т. п.).
+- **Временный доступ.** На главном экране и в постоянном уведомлении доступен временный доступ к ленте. Успешное предоставление запускает окно доступа и добавляет выданную длительность в оценку использования ленты. Доступ всегда завершается сам — кнопки «завершить раньше» нет, — и уведомление возвращается к «FeedBlocker активен» (через `AlarmManager`).
+- **Оценка использования ленты.** Карточка на главном экране показывает оценку использования ленты в часах и минутах за **день / неделю / месяц / год**. Счётчик добавляет выданную длительность при каждом запуске временного доступа (обычно 5 минут или меньше, если остаток бюджета меньше 5 минут); он не измеряет фактическое время просмотра. Счётчики хранятся локально (`SharedPreferences`) и сбрасываются при смене периода: в локальную полночь для дня, в ночь вс→пн (ISO-неделя) для недели, 1-го числа для месяца и 1 января для года.
+
+Если специальные возможности ещё не включены, главный экран показывает напоминание с указанием на кнопку «i» — защита не отключится молча без объяснения.
+
+**Android 13+:** поскольку APK установлен не из Google Play, Android может скрывать переключатель специальных возможностей. В «Настройках приложения» откройте меню из трёх точек и выберите **«Разрешить ограниченные настройки»** перед включением сервиса.
+
+**Разрешения.** FeedBlocker запрашивает только `POST_NOTIFICATIONS` и `RECEIVE_BOOT_COMPLETED`, а его сервис привязан через `BIND_ACCESSIBILITY_SERVICE`. Разрешений на интернет, состояние сети, поверх других окон и foreground-сервис нет. Подробности — в разделе [«Безопасность и конфиденциальность»](#безопасность-и-конфиденциальность).
 
 ### Безопасность и конфиденциальность
 
@@ -228,8 +245,8 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 - **Что не передаётся.** В объединённом манифесте нет разрешения `INTERNET` и доступа к состоянию сети; среди объявленных зависимостей нет SDK аналитики, рекламы, сетевых библиотек или трекинга; в коде приложения нет HTTP-, сокетных вызовов и WebView. В этой сборке отсутствует канал для отправки информации об интерфейсе за пределы устройства.
 - **Журнал.** Сервис пишет в системный журнал Android (Logcat) короткие служебные сообщения: фиксированные строки о запуске, остановке и срабатывании, а не текст с проверяемого экрана. Только в отладочной сборке при медленной обработке дополнительно записываются имя пакета, тип события и длительность.
 - **Что хранится локально.** Два приватных файла `SharedPreferences` приложения:
-  - `feed_blocker_prefs` — `pause_until` и `pause_total` для текущего окна временного доступа (когда оно закончится и какая длительность выдана: обычно 5 минут, возможно меньше при остатке бюджета), а также состояние дневного бюджета: локальная дата, лимит в минутах, использованные минуты и флаг фиксации.
-  - `screen_time_prefs` — четыре числовых итога использования и четыре ключа периода (локальные день, ISO-неделя, месяц, год) для показателя «Оценка использования ленты» за день/неделю/месяц/год. Каждое успешное предоставление временного доступа добавляет выданную длительность в эти итоги; счётчик не записывает, что вы смотрели, и не измеряет фактическое время просмотра.
+  - `feed_blocker_prefs` — `pause_until` и `pause_total` для текущего окна временного доступа (когда оно закончится и какая длительность выдана: обычно 5 минут, возможно меньше при остатке бюджета), а также ключи дневного бюджета, которые хранит `DailyBudgetStore`: `daily_budget_date` (локальная календарная дата), `daily_budget_limit_minutes`, `daily_budget_used_minutes` и `daily_budget_locked`. Успешная выдача фиксирует обновлённое состояние бюджета вместе с `pause_until` и `pause_total` одной операцией записи `SharedPreferences`.
+  - `screen_time_prefs` — четыре числовых итога использования (`st_day_value`, `st_week_value`, `st_month_value`, `st_year_value`) и четыре ключа периода (`st_day_period`, `st_week_period`, `st_month_period`, `st_year_period`: локальные день, ISO-неделя, месяц, год) для показателя «Оценка использования ленты» за день/неделю/месяц/год. Каждое успешное предоставление временного доступа добавляет выданную длительность в эти итоги; счётчик не записывает, что вы смотрели, и не измеряет фактическое время просмотра.
 - **Резервное копирование Android.** В манифесте указано `allowBackup="true"` и не задано исключений для резервного копирования, поэтому Android может включить эти два файла настроек в резервную копию устройства, если резервное копирование у вас включено. Это функция операционной системы, а не передача данных по сети самим FeedBlocker; информации об интерфейсе в этих файлах нет.
 
 **Разрешения.** Исходный манифест объявляет только:
@@ -266,22 +283,11 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 Это возможные способы проверки, а не проведённые аудиты FeedBlocker. FeedBlocker не заявляет, что успешно прошёл Exodus Privacy или MobSF; сторонний аудит и сертификация также не заявляются. Если вы найдёте расхождение между этой документацией и кодом, пожалуйста, создайте [Issue](../../issues).
 
-### Настройка и разрешения (RU)
+### Что происходит после перезагрузки
 
-- **Автоматическая защита.** Защита всегда активна, пока сервис специальных возможностей FeedBlocker включён в системных настройках. Отдельного переключателя в приложении нет; приложение само не включает и не выключает защиту.
-- **Кнопка «i».** Открывает краткую инструкцию с кнопками для перехода в системные **Специальные возможности** (нужно один раз, Android не позволяет включить это разрешение программно) и в **Настройки приложения** (для исключений батареи/автозапуска на MIUI, Huawei, Oppo и т. п.).
-- **Временный доступ.** На главном экране и в постоянном уведомлении доступен временный доступ к ленте. Успешное предоставление запускает окно доступа и добавляет выданную длительность в оценку использования ленты. Доступ всегда завершается сам — кнопки «завершить раньше» нет, — и уведомление возвращается к «FeedBlocker активен» (через `AlarmManager`).
-- **Оценка использования ленты.** Карточка на главном экране показывает оценку использования ленты в часах и минутах за **день / неделю / месяц / год**. Счётчик добавляет выданную длительность при каждом запуске временного доступа (обычно 5 минут или меньше, если остаток бюджета меньше 5 минут); он не измеряет фактическое время просмотра. Счётчики хранятся локально (`SharedPreferences`) и сбрасываются при смене периода: в локальную полночь для дня, в ночь вс→пн (ISO-неделя) для недели, 1-го числа для месяца и 1 января для года.
+Android автоматически заново привязывает AccessibilityService, если он уже был включён в системных настройках; приложению ничего делать не нужно. После перезагрузки не сохраняется только постоянное уведомление (это обычное уведомление, не привязанное к foreground-сервису), поэтому `BootReceiver` тихо показывает его снова, если защита должна быть активна. Он никогда не открывает `MainActivity` при загрузке.
 
-Если специальные возможности ещё не включены, главный экран показывает напоминание с указанием на кнопку «i» — защита не отключится молча без объяснения.
-
-**Android 13+:** поскольку APK установлен не из Google Play, Android может скрывать переключатель специальных возможностей. В «Настройках приложения» откройте меню из трёх точек и выберите **«Разрешить ограниченные настройки»** перед включением сервиса.
-
-**Что происходит после перезагрузки.** Android автоматически заново привязывает AccessibilityService, если он уже был включён в системных настройках; приложению ничего делать не нужно. После перезагрузки не сохраняется только постоянное уведомление (это обычное уведомление, не привязанное к foreground-сервису), поэтому `BootReceiver` тихо показывает его снова, если защита должна быть активна. Он никогда не открывает `MainActivity` при загрузке.
-
-**Разрешения.** FeedBlocker запрашивает только `POST_NOTIFICATIONS` и `RECEIVE_BOOT_COMPLETED`, а его сервис привязан через `BIND_ACCESSIBILITY_SERVICE`. Разрешений на интернет, состояние сети, поверх других окон и foreground-сервис нет. Подробности — в разделе [«Безопасность и конфиденциальность»](#безопасность-и-конфиденциальность).
-
-### Известные ограничения (RU)
+### Известные ограничения
 
 - Распознавание эвристическое: оно сопоставляет видимый текст интерфейса («Рекомендации»/«For You», «Друзья»/«Friends») и view ID, поэтому рассчитано на ту языковую среду и вёрстку TikTok/YouTube, для которых создавалось. Русские и английские ключевые слова поддерживаются, но другие языки, редизайн или версии приложений могут не распознаваться, пока приложение не обновят. Универсальная совместимость со всеми языками и версиями TikTok или YouTube не заявляется.
 - Охватываются только основные пакеты TikTok и YouTube; варианты вроде TikTok Lite — нет.
