@@ -80,7 +80,7 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
     }
 
     private fun handleTikTok(root: AccessibilityNodeInfo) {
-        val recommendationsNodes = root.findAccessibilityNodeInfosByText("Рекомендации")
+        val recommendationsNodes = findTextNodes(root, FeedKeywords.tiktokRecommendations)
         val found = recommendationsNodes.isNotEmpty()
         recycleNodes(recommendationsNodes)
         if (!found) return
@@ -99,8 +99,12 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed(resetBlockingFlag, MIN_INTERVAL_MS)
     }
 
+    /** findAccessibilityNodeInfosByText is a case-insensitive containment search. */
+    private fun findTextNodes(root: AccessibilityNodeInfo, keywords: List<String>): List<AccessibilityNodeInfo> =
+        keywords.flatMap { root.findAccessibilityNodeInfosByText(it) }
+
     private fun switchToFriendsTab(root: AccessibilityNodeInfo): Boolean {
-        val friendsTextNodes = root.findAccessibilityNodeInfosByText("Друзья")
+        val friendsTextNodes = findTextNodes(root, FeedKeywords.tiktokFriends)
         try {
             for (node in friendsTextNodes) {
                 if (clickNodeOrClickableParent(node)) return true

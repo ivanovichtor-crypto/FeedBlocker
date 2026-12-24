@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
 
     private var serviceEnabled by mutableStateOf(false)
     private var pauseRemainingMs by mutableLongStateOf(0L)
+    private var pauseTotalMs by mutableLongStateOf(PauseController.DURATION_MS)
+    private var budget by mutableStateOf(DailyBudgetDay(date = java.time.LocalDate.now()))
     private var screenTime by mutableStateOf(
         ScreenTimeCounter.Snapshot(dayMillis = 0L, weekMillis = 0L, monthMillis = 0L, yearMillis = 0L)
     )
@@ -50,6 +52,9 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     while (true) {
                         pauseRemainingMs = PrefsHelper.remainingPauseMillis(this@MainActivity)
+                        pauseTotalMs = PrefsHelper.getPauseTotalMillis(this@MainActivity)
+                        // Also rolls over to the default budget at the local midnight.
+                        budget = DailyBudgetStore.state(this@MainActivity)
                         // Чтение снимка заодно применяет строгие сбросы
                         // периодов: ровно в 0:00 ночью — день, в ночь
                         // вс→пн — неделя, 1-го числа — месяц, 1 января — год.
@@ -68,6 +73,12 @@ class MainActivity : ComponentActivity() {
                         // The app is always intended to protect; pause only overrides an enabled service.
                         protection = protectionState(serviceEnabled, pauseRemainingMs > 0L),
                         screenTime = screenTime,
+                        budget = budget,
+                        pauseTotalMs = pauseTotalMs,
+                        onLimitChange = { minutes ->
+                            DailyBudgetStore.setLimit(this, minutes)
+                            budget = DailyBudgetStore.state(this)
+                        },
                         onEnableServiceClick = {
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         },
@@ -90,11 +101,12 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onPauseClick = {
-                            // Одно действие: пауза на 5 минут + 5 минут
-                            // в счётчик экранного времени + авто-возврат
-                            // уведомления по окончании паузы.
+                            // Grants 5 minutes, or less near the end of the daily budget.
+                            // A null grant (no budget, or access already open) changes nothing.
                             PauseController.start(this)
                             pauseRemainingMs = PrefsHelper.remainingPauseMillis(this)
+                            pauseTotalMs = PrefsHelper.getPauseTotalMillis(this)
+                            budget = DailyBudgetStore.state(this)
                             screenTime = ScreenTimeCounter.snapshot(this)
                         }
                     )
@@ -116,6 +128,8 @@ class MainActivity : ComponentActivity() {
     private fun refreshStatus() {
         serviceEnabled = AccessibilityStatus.isEnabled(this)
         pauseRemainingMs = PrefsHelper.remainingPauseMillis(this)
+        pauseTotalMs = PrefsHelper.getPauseTotalMillis(this)
+        budget = DailyBudgetStore.state(this)
         screenTime = ScreenTimeCounter.snapshot(this)
     }
 }

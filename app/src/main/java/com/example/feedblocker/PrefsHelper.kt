@@ -11,19 +11,19 @@ import android.content.Context
 object PrefsHelper {
 
     private const val PREFS_NAME = "feed_blocker_prefs"
-    private const val KEY_PAUSE_UNTIL = "pause_until"
+    internal const val KEY_PAUSE_UNTIL = "pause_until"
+    internal const val KEY_PAUSE_TOTAL = "pause_total"
 
-    /** Включить паузу на заданное количество миллисекунд от текущего момента. */
-    fun setPause(context: Context, durationMillis: Long) {
-        val pauseUntil = System.currentTimeMillis() + durationMillis
+    internal fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit().putLong(KEY_PAUSE_UNTIL, pauseUntil).apply()
-    }
 
     fun getPauseUntil(context: Context): Long {
-        return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getLong(KEY_PAUSE_UNTIL, 0L)
+        return prefs(context).getLong(KEY_PAUSE_UNTIL, 0L)
     }
+
+    /** Length of the access window that was granted; shorter than 5 minutes near budget end. */
+    fun getPauseTotalMillis(context: Context): Long =
+        prefs(context).getLong(KEY_PAUSE_TOTAL, DailyBudgetRules.GRANT_MINUTES * 60_000L)
 
     fun remainingPauseMillis(context: Context): Long {
         return (getPauseUntil(context) - System.currentTimeMillis()).coerceAtLeast(0L)

@@ -18,10 +18,21 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.stateDescription
+import com.example.feedblocker.DailyBudgetDay
+import com.example.feedblocker.DailyBudgetRules
+import kotlin.math.roundToInt
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalDensity
@@ -52,33 +63,9 @@ internal fun protectionState(serviceEnabled: Boolean, paused: Boolean): Protecti
     else -> ProtectionState.On
 }
 
-/**
- * The future daily-budget model. It exists ONLY as a UI contract for designs/previews.
- * No preference, repository, editor, or production call site constructs a configured budget.
- * All values are minute amounts. A reset renders as a separate, locked new-day state.
- */
-sealed interface BudgetPreview {
-    data object NotConfigured : BudgetPreview
-    data class Configured(
-        val limitMinutes: Int,
-        val usedMinutes: Int,
-        val reset: Boolean = false,
-    ) : BudgetPreview {
-        val isExhausted: Boolean get() = !reset && usedMinutes >= limitMinutes
-        val isNearlyExhausted: Boolean get() =
-            // "Nearly exhausted" belongs to the remaining-budget state, never an exhausted/reset one.
-            // At most five whole minutes or five percent remains, whichever gives the warning earlier.
-            !reset && !isExhausted && (
-                (limitMinutes - usedMinutes).toLong() * 20 <= limitMinutes.toLong() ||
-                limitMinutes.toLong() - usedMinutes.toLong() <= 5L
-            )
-
-        init {
-            require(limitMinutes > 0) { "A budget needs a positive limit" }
-            require(usedMinutes >= 0) { "Used time cannot be negative" }
-        }
-    }
-}
+/** "Nearly exhausted": at most five minutes or five percent remains, and some budget is left. */
+internal fun DailyBudgetDay.isNearlyExhausted(): Boolean =
+    !isExhausted && (remainingMinutes <= 5 || remainingMinutes.toLong() * 20 <= limitMinutes.toLong())
 
 @Composable
 fun Masthead(onHelpClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -293,169 +280,244 @@ private fun PeriodMetric(@StringRes label: Int, millis: Long, order: Int) {
 }
 
 /**
- * Production immediately shows the honest "not configured" state. The other branches are
- * statically typed future interface states only, reached from previews, never from preferences.
+ * The daily-budget card. Before the first grant it edits the persisted limit; afterwards the
+ * slider is replaced by a locked summary. Every action is supplied by the activity and writes
+ * through DailyBudgetStore; nothing here keeps its own copy of the budget.
  */
 @Composable
-fun BudgetPanel(preview: BudgetPreview, modifier: Modifier = Modifier) {
+fun BudgetPanel(
+    budget: DailyBudgetDay,
+    protection: ProtectionState,
+    onLimitChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalFeedColors.current
-    when (preview) {
-        BudgetPreview.NotConfigured -> FeedCard(modifier.fillMaxWidth()) {
-            Column(Modifier.padding(FeedTokens.cardPadding)) {
-                Column {
-                    Text(
-                        stringResource(R.string.budget_label),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.textSecondary,
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = stringResource(R.string.budget_coming_soon).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.accent,
-                    )
-                }
-                Spacer(Modifier.height(14.dp))
-                Text(stringResource(R.string.budget_title), style = MaterialTheme.typography.titleLarge, color = colors.textPrimary)
-                Spacer(Modifier.height(8.dp))
-                Text(stringResource(R.string.budget_body), style = MaterialTheme.typography.bodyMedium, color = colors.textSecondary)
-            }
-        }
-
-        is BudgetPreview.Configured -> {
-            val limit = preview.limitMinutes.coerceAtLeast(1)
-            val used = preview.usedMinutes.coerceIn(0, limit)
-            val exceeded = preview.usedMinutes > limit
-            val remaining = if (preview.reset) limit else (limit - preview.usedMinutes).coerceAtLeast(0)
-            val limitLabel = durationParts(limit.toLong() * 60_000L)
-            // Coerce both display and spoken values: over-budget usage must never show a negative balance.
-            val remainingLabel = durationParts(remaining.toLong() * 60_000L)
-            val fraction = if (preview.reset) 0f else (preview.usedMinutes.toFloat() / limit).coerceIn(0f, 1f)
-            val isExhausted = preview.isExhausted
-            val isAlmost = preview.isNearlyExhausted
-            val cardDescription = stringResource(R.string.budget_accessible)
-            val remainingAmount = remainingLabel.value + " " + remainingLabel.unit
-            val remainingCompact = stringResource(R.string.budget_remaining_compact, remainingAmount)
-            val usedLabel = durationParts(preview.usedMinutes.toLong() * 60_000L)
-            val exhaustedBody = stringResource(R.string.budget_exhausted_body, limitLabel.spoken)
-            val progressSpoken = stringResource(
-                R.string.budget_progress_accessibility,
-                usedLabel.spoken,
-                limitLabel.spoken,
+    val limit = budget.limitMinutes
+    val exhausted = budget.isExhausted
+    FeedCard(
+        modifier = modifier.fillMaxWidth(),
+        containerColor = if (exhausted) colors.offContainer else colors.surface,
+        borderColor = if (exhausted) colors.onOff.copy(alpha = 0.42f) else colors.rule.copy(alpha = 0.75f),
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
+            Text(
+                stringResource(R.string.budget_label),
+                style = MaterialTheme.typography.labelSmall,
+                color = colors.textSecondary,
             )
-            FeedCard(
-                modifier.fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = cardDescription },
-                containerColor = if (isExhausted) colors.offContainer else colors.surface,
-                borderColor = if (isExhausted) colors.onOff.copy(alpha = 0.42f) else colors.rule.copy(alpha = 0.75f),
-            ) {
-                Column(Modifier.padding(horizontal = 24.dp, vertical = 22.dp)) {
-                    Column {
-                        Text(
-                            stringResource(R.string.budget_label),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.textSecondary,
-                        )
-                        Spacer(Modifier.height(5.dp))
-                        Text(
-                            stringResource(R.string.budget_lock_short),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isExhausted) colors.onOff else colors.accent,
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    if (preview.reset) {
-                        Text(stringResource(R.string.budget_reset_detail), style = MaterialTheme.typography.labelMedium, color = colors.accent)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(R.string.budget_renewed),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.textPrimary,
-                        )
-                    } else if (isExhausted) {
-                        Text(
-                            stringResource(R.string.budget_exhausted),
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = colors.textPrimary,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            exhaustedBody,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.textSecondary,
-                        )
-                        if (exceeded) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                stringResource(R.string.budget_used_of_limit, durationParts(preview.usedMinutes.toLong() * 60_000L).value + " " + durationParts(preview.usedMinutes.toLong() * 60_000L).unit, limitLabel.value + " " + limitLabel.unit),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onOff,
-                            )
-                        }
-                    } else {
-                        Text(
-                            stringResource(R.string.budget_left_label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.textSecondary,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                        if (isAlmost) {
-                            Text(
-                                stringResource(R.string.budget_almost_gone),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onPaused,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(2.dp))
-                        Row(verticalAlignment = Alignment.Bottom) {
-                            Text(
-                                remainingLabel.value,
-                                style = MaterialTheme.typography.displayMedium,
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                softWrap = false,
-                                autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 48.sp),
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            Text(
-                                remainingLabel.unit,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = colors.textSecondary,
-                                modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    ProportionBar(
-                        fraction = fraction,
-                        description = progressSpoken,
-                        height = 7,
-                        fillColor = when {
-                            isExhausted -> colors.onOff
-                            isAlmost -> colors.onPaused
-                            else -> colors.accent
-                        },
-                        trackColor = if (isExhausted) colors.onOff.copy(alpha = 0.16f) else colors.track,
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.budget_title),
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.budget_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+            )
+            Spacer(Modifier.height(20.dp))
+            if (budget.locked) {
+                LockedBudget(budget, protection)
+            } else {
+                BudgetLimitSlider(
+                    selectedMinutes = limit,
+                    onSelect = onLimitChange,
+                )
+                if (limit == 0) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.budget_zero_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.onPaused,
                     )
-                    Spacer(Modifier.height(18.dp))
-                    if (preview.reset) {
-                        DetailRow(
-                            label = stringResource(R.string.budget_left_label),
-                            value = remainingCompact,
-                            strong = true,
-                        )
-                        DetailRow(label = stringResource(R.string.budget_limit), value = limitLabel.value + " " + limitLabel.unit)
-                    } else {
-                        DetailRow(
-                            label = stringResource(R.string.budget_used),
-                            value = stringResource(R.string.budget_used_of_limit, durationParts(preview.usedMinutes.toLong() * 60_000L).value + " " + durationParts(preview.usedMinutes.toLong() * 60_000L).unit, limitLabel.value + " " + limitLabel.unit),
-                        )
-                        DetailRow(label = stringResource(R.string.budget_limit), value = limitLabel.value + " " + limitLabel.unit)
-                    }
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.budget_edit_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun BudgetLimitSlider(selectedMinutes: Int, onSelect: (Int) -> Unit) {
+    val colors = LocalFeedColors.current
+    val valueLabel = durationParts(selectedMinutes.toLong() * 60_000L)
+    val description = stringResource(R.string.budget_accessible)
+    // The caller already holds the authoritative value; the local copy only keeps a drag fluid
+    // and is snapped to the 5-minute steps before it is persisted.
+    var draggingMinutes by remember(selectedMinutes) { mutableIntStateOf(selectedMinutes) }
+    Column {
+        Text(
+            text = valueLabel.spoken,
+            style = MaterialTheme.typography.displayMedium,
+            color = colors.textPrimary,
+            maxLines = 1,
+            softWrap = false,
+            autoSize = TextAutoSize.StepBased(minFontSize = 28.sp, maxFontSize = 48.sp),
+            modifier = Modifier.semantics {
+                liveRegion = LiveRegionMode.Polite
+            },
+        )
+        Spacer(Modifier.height(12.dp))
+        Slider(
+            value = draggingMinutes.toFloat(),
+            onValueChange = { draggingMinutes = snapLimit(it) },
+            onValueChangeFinished = { onSelect(draggingMinutes) },
+            valueRange = DailyBudgetRules.MIN_LIMIT_MINUTES.toFloat()..DailyBudgetRules.MAX_LIMIT_MINUTES.toFloat(),
+            steps = DailyBudgetRules.LIMIT_VALUES.size - 2,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = FeedTokens.touchTarget)
+                .semantics {
+                    contentDescription = description
+                    stateDescription = valueLabel.spoken
+                },
+            colors = SliderDefaults.colors(
+                thumbColor = colors.accent,
+                activeTrackColor = colors.accent,
+                inactiveTrackColor = colors.track,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("0", style = MaterialTheme.typography.labelMedium, color = colors.textSecondary)
+            Text(
+                stringResource(R.string.budget_max_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary,
+            )
+        }
+    }
+}
+
+/** Snap an arbitrary slider position to the nearest valid step (clamped to the valid range). */
+internal fun snapLimit(value: Float): Int =
+    (value / DailyBudgetRules.STEP_MINUTES).roundToInt() * DailyBudgetRules.STEP_MINUTES
+
+@Composable
+private fun LockedBudget(budget: DailyBudgetDay, protection: ProtectionState) {
+    val colors = LocalFeedColors.current
+    val limitLabel = durationParts(budget.limitMinutes.toLong() * 60_000L)
+    val usedLabel = durationParts(budget.usedMinutes.toLong() * 60_000L)
+    val remainingLabel = durationParts(budget.remainingMinutes.toLong() * 60_000L)
+    val exhausted = budget.isExhausted
+    val almost = budget.isNearlyExhausted()
+    val usedAmount = stringResource(
+        R.string.budget_used_of_limit,
+        usedLabel.value + " " + usedLabel.unit,
+        limitLabel.value + " " + limitLabel.unit,
+    )
+    val progressSpoken = stringResource(
+        R.string.budget_progress_accessibility,
+        usedLabel.spoken,
+        limitLabel.spoken,
+    )
+    val usedFraction = if (budget.limitMinutes > 0) {
+        budget.usedMinutes.toFloat() / budget.limitMinutes
+    } else {
+        0f
+    }
+    Column {
+        Text(
+            stringResource(R.string.budget_lock_short),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (exhausted) colors.onOff else colors.accent,
+        )
+        Spacer(Modifier.height(16.dp))
+        if (exhausted) {
+            Text(
+                stringResource(R.string.budget_exhausted),
+                style = MaterialTheme.typography.headlineMedium,
+                color = colors.textPrimary,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.budget_exhausted_body, limitLabel.spoken),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.textSecondary,
+            )
+            Spacer(Modifier.height(8.dp))
+            DetailRow(
+                label = stringResource(R.string.budget_left_label),
+                value = remainingLabel.value + " " + remainingLabel.unit,
+            )
+            Spacer(Modifier.height(6.dp))
+        } else {
+            if (almost) {
+                Text(
+                    stringResource(R.string.budget_almost_gone),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onPaused,
+                )
+            }
+            Text(
+                stringResource(R.string.budget_left_label),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.textSecondary,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            Spacer(Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    remainingLabel.value,
+                    style = MaterialTheme.typography.displayMedium,
+                    color = colors.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 22.sp, maxFontSize = 48.sp),
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Text(
+                    remainingLabel.unit,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = colors.textSecondary,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 6.dp),
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        ProportionBar(
+            fraction = usedFraction,
+            description = progressSpoken,
+            height = 7,
+            fillColor = when {
+                exhausted -> colors.onOff
+                almost -> colors.onPaused
+                else -> colors.accent
+            },
+            trackColor = if (exhausted) colors.onOff.copy(alpha = 0.16f) else colors.track,
+        )
+        Spacer(Modifier.height(16.dp))
+        DetailRow(label = stringResource(R.string.budget_used), value = usedAmount)
+        DetailRow(
+            label = stringResource(R.string.budget_limit),
+            value = limitLabel.value + " " + limitLabel.unit,
+        )
+        if (exhausted && protection == ProtectionState.On) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.budget_exhausted_protection),
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onOff,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            stringResource(R.string.budget_locked_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textSecondary,
+        )
     }
 }
 
@@ -467,13 +529,44 @@ fun BudgetPanel(preview: BudgetPreview, modifier: Modifier = Modifier) {
 @Composable
 fun AccessControl(
     remainingMillis: Long,
+    pauseTotalMillis: Long,
+    budget: DailyBudgetDay,
     onPauseClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalFeedColors.current
     val paused = remainingMillis > 0L
-    if (!paused) {
-        val description = stringResource(R.string.access_button_description)
+    if (!paused && budget.isExhausted) {
+        // The budget is spent: the action stays visible but cannot be pressed.
+        Surface(
+            modifier = modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+            shape = RoundedCornerShape(FeedTokens.controlCorner),
+            color = colors.surfaceRaised,
+            border = BorderStroke(1.dp, colors.rule),
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = stringResource(R.string.access_open_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.access_exhausted_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.textSecondary,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    } else if (!paused) {
+        val minutes = minOf(DailyBudgetRules.GRANT_MINUTES, budget.remainingMinutes)
+        val amount = formatDuration(minutes * 60_000L)
+        val description = stringResource(R.string.access_button_description, amount)
         val shape = RoundedCornerShape(FeedTokens.controlCorner)
         Button(
             onClick = onPauseClick,
@@ -495,7 +588,7 @@ fun AccessControl(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = stringResource(R.string.access_five_minutes),
+                    text = stringResource(R.string.access_for_duration, amount),
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.onAccent.copy(alpha = 0.84f),
                     textAlign = TextAlign.Center,
@@ -511,7 +604,7 @@ fun AccessControl(
             modifier = Modifier.fillMaxWidth(),
         )
     } else {
-        val total = 5 * 60_000L
+        val total = pauseTotalMillis.coerceAtLeast(remainingMillis).coerceAtLeast(1L)
         val remainingText = formatRemaining(remainingMillis)
         val spoken = stringResource(R.string.paused_title) + ". " +
             stringResource(R.string.paused_body, remainingText) + ". " +
