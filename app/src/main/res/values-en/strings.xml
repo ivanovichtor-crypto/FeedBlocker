@@ -6,7 +6,7 @@
     <string name="tagline">Less feed. More life.</string>
     <string name="help_button">How to set up</string>
     <string name="help_button_description">How to set up FeedBlocker</string>
-    <string name="protection_on_title">Protection is on</string>
+    <string name="protection_on_title">Protection is active</string>
     <string name="protection_on_body">Recommendation feeds are blocked</string>
     <string name="protection_paused_title">Protection is paused</string>
     <string name="protection_paused_body">Temporary feed access is open</string>

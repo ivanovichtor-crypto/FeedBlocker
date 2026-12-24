@@ -63,6 +63,14 @@ internal fun protectionState(serviceEnabled: Boolean, paused: Boolean): Protecti
     else -> ProtectionState.On
 }
 
+internal enum class ProtectionVisual { Mint, Amber, Terracotta }
+
+internal fun protectionVisual(state: ProtectionState): ProtectionVisual = when (state) {
+    ProtectionState.On -> ProtectionVisual.Mint
+    ProtectionState.Paused -> ProtectionVisual.Amber
+    ProtectionState.Off -> ProtectionVisual.Terracotta
+}
+
 /** "Nearly exhausted": at most five minutes or five percent remains, and some budget is left. */
 internal fun DailyBudgetDay.isNearlyExhausted(): Boolean =
     !isExhausted && (remainingMinutes <= 5 || remainingMinutes.toLong() * 20 <= limitMinutes.toLong())
@@ -131,15 +139,16 @@ fun Masthead(onHelpClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 fun ProtectionStrip(state: ProtectionState, modifier: Modifier = Modifier) {
     val colors = LocalFeedColors.current
-    val tint = when (state) {
-        ProtectionState.On -> colors.accent
-        ProtectionState.Paused -> colors.onPaused
-        ProtectionState.Off -> colors.onOff
+    val visual = protectionVisual(state)
+    val tint = when (visual) {
+        ProtectionVisual.Mint -> colors.accent
+        ProtectionVisual.Amber -> colors.onPaused
+        ProtectionVisual.Terracotta -> colors.onOff
     }
-    val container = when (state) {
-        ProtectionState.On -> colors.accentSoft.copy(alpha = 0.60f)
-        ProtectionState.Paused -> colors.pausedContainer
-        ProtectionState.Off -> colors.offContainer
+    val container = when (visual) {
+        ProtectionVisual.Mint -> colors.accentSoft.copy(alpha = 0.60f)
+        ProtectionVisual.Amber -> colors.pausedContainer
+        ProtectionVisual.Terracotta -> colors.offContainer
     }
     val title = stringResource(when (state) {
         ProtectionState.On -> R.string.protection_on_title
