@@ -4,6 +4,25 @@ FeedBlocker lets you keep TikTok for messaging friends while blocking the endles
 
 It works offline without an account, analytics, ads or trackers, and processes accessibility information only on the device. The interface is available in Russian and English, and TikTok feed detection includes both Russian and English UI labels.
 
+## Screenshots
+
+The images below are captured from FeedBlocker (English UI); estimated feed usage counts granted temporary-access time rather than actual viewing time.
+
+| Main screen | Daily Feed Budget |
+|:---:|:---:|
+| ![FeedBlocker home screen showing active protection and estimated feed usage statistics](docs/screenshots/home.png) | ![FeedBlocker Daily Feed Budget showing the shared TikTok and YouTube Shorts limit and remaining time](docs/screenshots/daily-budget.png) |
+| *Active protection, estimated usage for day/week/month/year, and the daily budget card.* | *Shared TikTok and YouTube Shorts budget with remaining time (normally 5 minutes per grant, or less near the limit).* |
+
+| Temporary access | Setup guide |
+|:---:|:---:|
+| ![FeedBlocker temporary access with an automatic countdown](docs/screenshots/temporary-access.png) | ![FeedBlocker setup guide with Android 13+ restricted settings and permission instructions](docs/screenshots/setup-guide.png) |
+| *Temporary access with an automatic countdown; protection resumes when it ends.* | *Step-by-step setup, including Android 13+ restricted settings, accessibility, notifications, battery, and auto-start.* |
+
+| Permissions guide |
+|:---:|
+| ![FeedBlocker permissions guide with accessibility, notification, battery, and auto-start instructions](docs/screenshots/permissions-guide.png) |
+| *Additional permissions guidance for reaching Android accessibility and app settings.* |
+
 ## Features
 
 - Blocks the TikTok recommendation feed ("Рекомендации" / "For You") by switching to the Friends tab or going back.
