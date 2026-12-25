@@ -182,7 +182,8 @@ Found a bug, or did blocking stop working after a TikTok/YouTube update? Open an
 
 ## License
 
-Open source — feel free to use, study, and suggest improvements.
+FeedBlocker is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
 
 ## Русская версия
 
