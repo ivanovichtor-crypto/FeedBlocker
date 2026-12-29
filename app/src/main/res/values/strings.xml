@@ -102,4 +102,18 @@
     <string name="notification_pause_action">Пауза на 5 минут</string>
     <string name="notification_paused_title">FeedBlocker на паузе</string>
     <string name="notification_paused_body">Блокировка отключена на 5 минут</string>
+    <string name="notification_pause_unavailable">Временный доступ сейчас недоступен: бюджет исчерпан или пауза уже идёт.</string>
+
+    <!-- Notification permission (Android 13+) -->
+    <string name="notification_rationale_title">Разрешить уведомления?</string>
+    <string name="notification_rationale_body">FeedBlocker показывает одно постоянное уведомление о том, что защита активна, и позволяет поставить паузу на 5 минут прямо из него. Это единственная причина запросить уведомления. Блокировка ленты работает и без них.</string>
+    <string name="notification_rationale_allow">Разрешить</string>
+    <string name="notification_rationale_not_now">Не сейчас</string>
+    <string name="notification_denied_title">Уведомления выключены</string>
+    <string name="notification_denied_body">Понятно — без уведомлений можно пользоваться приложением дальше. Блокировка ленты продолжит работать, но статус защиты и кнопка паузы в уведомлении будут недоступны. Включить уведомления можно в настройках Android.</string>
+    <string name="notification_denied_settings">Открыть настройки</string>
+    <string name="notification_denied_close">Закрыть</string>
+    <string name="notification_off_title">Уведомления выключены</string>
+    <string name="notification_off_body">Блокировка продолжает работать. Постоянное уведомление и кнопка паузы в нём сейчас недоступны; включить их можно в настройках уведомлений.</string>
+    <string name="notification_off_action">Настройки уведомлений</string>
 </resources>

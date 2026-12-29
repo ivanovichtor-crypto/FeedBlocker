@@ -13,6 +13,7 @@ object PrefsHelper {
     private const val PREFS_NAME = "feed_blocker_prefs"
     internal const val KEY_PAUSE_UNTIL = "pause_until"
     internal const val KEY_PAUSE_TOTAL = "pause_total"
+    private const val KEY_NOTIFICATION_ASKED = "notification_permission_asked"
 
     internal fun prefs(context: Context) =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -31,5 +32,13 @@ object PrefsHelper {
 
     fun isPaused(context: Context): Boolean {
         return System.currentTimeMillis() < getPauseUntil(context)
+    }
+
+    /** True once the Android 13+ notification permission was requested (or declined) once. */
+    fun wasNotificationPermissionAsked(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_NOTIFICATION_ASKED, false)
+
+    fun markNotificationPermissionAsked(context: Context) {
+        prefs(context).edit().putBoolean(KEY_NOTIFICATION_ASKED, true).apply()
     }
 }

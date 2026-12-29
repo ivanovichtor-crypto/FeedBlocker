@@ -8,10 +8,7 @@ import android.util.Log
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
-            intent.action != Intent.ACTION_LOCKED_BOOT_COMPLETED &&
-            intent.action != "android.intent.action.QUICKBOOT_POWERON"
-        ) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
 
@@ -36,15 +33,9 @@ class BootReceiver : BroadcastReceiver() {
         //    авто-возврат уведомления по окончании паузы;
         //  - паузы нет      → обычное уведомление «FeedBlocker активен»,
         //    если сервис доступности включён.
-        if (PrefsHelper.isPaused(context)) {
-            if (AccessibilityStatus.isEnabled(context)) {
-                NotificationHelper.createNotificationChannel(context)
-                NotificationHelper.showPausedNotification(context)
-            }
-            PauseController.reschedule(context)
-        } else if (AccessibilityStatus.isEnabled(context)) {
-            NotificationHelper.createNotificationChannel(context)
-            NotificationHelper.showActiveNotification(context)
-        }
+        // AlarmManager alarms do not survive a reboot, so an active pause also needs its
+        // pause-end alarm re-armed here. NotificationSync handles the paused, active,
+        // notification-denied and exhausted-budget cases from the persisted state.
+        NotificationSync.sync(context)
     }
 }

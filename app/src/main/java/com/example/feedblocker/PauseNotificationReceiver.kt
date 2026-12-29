@@ -3,6 +3,7 @@ package com.example.feedblocker
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 
 /**
  * Ловит нажатие кнопки «Пауза на 5 минут» в уведомлении.
@@ -12,6 +13,10 @@ import android.content.Intent
 class PauseNotificationReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        PauseController.start(context)
+        if (PauseController.start(context) == null) {
+            // The budget may have been spent or the pause may already be running.
+            NotificationSync.sync(context)
+            Toast.makeText(context, R.string.notification_pause_unavailable, Toast.LENGTH_SHORT).show()
+        }
     }
 }

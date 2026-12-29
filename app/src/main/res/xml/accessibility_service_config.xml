@@ -1,16 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- FeedBlocker is a feed-blocking / digital-wellbeing service, not an assistive tool for
+     people with disabilities, so it does not declare isAccessibilityTool. That flag is not a
+     protection from the user disabling the service in Android settings. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows|flagReportViewIds"
+    android:accessibilityFlags="flagDefault|flagReportViewIds"
     android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_service_description"
     android:notificationTimeout="250"
-    android:packageNames="com.zhiliaoapp.musically,com.google.android.youtube">
-
-    <!-- ⚠️ ВАЖНАЯ СТРОКА ДЛЯ ЗАЩИТЫ ОТ ОТКЛЮЧЕНИЯ (Android 12+) -->
-    <meta-data
-        android:name="android.accessibilityservice.isAccessibilityTool"
-        android:value="true" />
-
-</accessibility-service>
+    android:packageNames="com.zhiliaoapp.musically,com.google.android.youtube" />

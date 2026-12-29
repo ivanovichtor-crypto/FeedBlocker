@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,6 +23,8 @@ import androidx.compose.ui.Modifier
 import com.example.feedblocker.ui.MainScreen
 import com.example.feedblocker.ui.protectionState
 import com.example.feedblocker.ui.theme.FeedBlockerTheme
+import com.example.feedblocker.ui.NotificationDisabledDialog
+import com.example.feedblocker.ui.NotificationRationaleDialog
 import kotlinx.coroutines.delay
 
 /**
@@ -37,15 +40,34 @@ class MainActivity : ComponentActivity() {
     private var pauseRemainingMs by mutableLongStateOf(0L)
     private var pauseTotalMs by mutableLongStateOf(PauseController.DURATION_MS)
     private var budget by mutableStateOf(DailyBudgetDay(date = java.time.LocalDate.now()))
+    private var notificationAccess by mutableStateOf(NotificationAccess.Ready)
+    private var showNotificationRationale by mutableStateOf(false)
+    private var showNotificationDisabled by mutableStateOf(false)
     private var screenTime by mutableStateOf(
         ScreenTimeCounter.Snapshot(dayMillis = 0L, weekMillis = 0L, monthMillis = 0L, yearMillis = 0L)
     )
+
+    private val requestNotificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        refreshStatus()
+        NotificationSync.sync(this)
+        if (!granted) showNotificationDisabled = true
+    }
+
+    /** Setup is entering Accessibility settings; ask for notifications when we come back. */
+    private var askForNotificationsOnReturn = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         NotificationHelper.createNotificationChannel(this)
         refreshStatus()
+        if (notificationAccess == NotificationAccess.NeedsPermission &&
+            !PrefsHelper.wasNotificationPermissionAsked(this)
+        ) {
+            showNotificationRationale = true
+        }
 
         setContent {
             FeedBlockerTheme(darkTheme = isSystemInDarkTheme()) {
@@ -74,12 +96,16 @@ class MainActivity : ComponentActivity() {
                         protection = protectionState(serviceEnabled, pauseRemainingMs > 0L),
                         screenTime = screenTime,
                         budget = budget,
+                        notificationAccess = notificationAccess,
                         pauseTotalMs = pauseTotalMs,
                         onLimitChange = { minutes ->
                             DailyBudgetStore.setLimit(this, minutes)
                             budget = DailyBudgetStore.state(this)
+                            NotificationSync.sync(this)
                         },
                         onEnableServiceClick = {
+                            askForNotificationsOnReturn =
+                                notificationAccess == NotificationAccess.NeedsPermission
                             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
                         },
                         onOpenBatterySettingsClick = {
@@ -100,6 +126,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
                         },
+                        onOpenNotificationSettingsClick = { openNotificationSettings() },
                         onPauseClick = {
                             // Grants 5 minutes, or less near the end of the daily budget.
                             // A null grant (no budget, or access already open) changes nothing.
@@ -111,6 +138,28 @@ class MainActivity : ComponentActivity() {
                         }
                     )
                 }
+                if (showNotificationRationale) {
+                    NotificationRationaleDialog(
+                        onAllow = {
+                            showNotificationRationale = false
+                            PrefsHelper.markNotificationPermissionAsked(this@MainActivity)
+                            requestNotificationPermissionIfNeeded()
+                        },
+                        onDismiss = {
+                            showNotificationRationale = false
+                            PrefsHelper.markNotificationPermissionAsked(this@MainActivity)
+                        },
+                    )
+                }
+                if (showNotificationDisabled) {
+                    NotificationDisabledDialog(
+                        onOpenSettings = {
+                            showNotificationDisabled = false
+                            openNotificationSettings()
+                        },
+                        onDismiss = { showNotificationDisabled = false },
+                    )
+                }
             }
         }
     }
@@ -118,11 +167,19 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshStatus()
-        if (serviceEnabled && !PrefsHelper.isPaused(this)) {
-            NotificationHelper.showActiveNotification(this)
-        } else if (!serviceEnabled) {
-            NotificationHelper.dismissNotification(this)
+        if (askForNotificationsOnReturn) {
+            askForNotificationsOnReturn = false
+            // The service is now enabled in system setup; ask for notifications at this point,
+            // once per install, with the rationale (setup step three).
+            if (notificationAccess == NotificationAccess.NeedsPermission &&
+                !PrefsHelper.wasNotificationPermissionAsked(this)
+            ) {
+                showNotificationRationale = true
+            }
         }
+        // Reconciles notification (paused/active/no pause action on exhausted budget) and the
+        // pause-end alarm with the persisted state after returning from system settings.
+        NotificationSync.sync(this)
     }
 
     private fun refreshStatus() {
@@ -130,6 +187,28 @@ class MainActivity : ComponentActivity() {
         pauseRemainingMs = PrefsHelper.remainingPauseMillis(this)
         pauseTotalMs = PrefsHelper.getPauseTotalMillis(this)
         budget = DailyBudgetStore.state(this)
+        notificationAccess = NotificationHelper.access(this)
         screenTime = ScreenTimeCounter.snapshot(this)
+    }
+
+    private fun openNotificationSettings() {
+        try {
+            startActivity(NotificationHelper.notificationSettingsIntent(this))
+        } catch (_: android.content.ActivityNotFoundException) {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null)
+                )
+            )
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU &&
+            NotificationHelper.access(this) == NotificationAccess.NeedsPermission
+        ) {
+            requestNotificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 }

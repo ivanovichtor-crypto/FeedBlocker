@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.feedblocker.DailyBudgetDay
+import com.example.feedblocker.NotificationAccess
 import com.example.feedblocker.ScreenTimeCounter
 import com.example.feedblocker.ui.theme.FeedBlockerTheme
 import com.example.feedblocker.ui.theme.FeedTokens
@@ -40,10 +41,12 @@ fun MainScreen(
     protection: ProtectionState,
     screenTime: ScreenTimeCounter.Snapshot,
     budget: DailyBudgetDay,
+    notificationAccess: NotificationAccess = NotificationAccess.Ready,
     onLimitChange: (Int) -> Unit,
     onEnableServiceClick: () -> Unit,
     onOpenBatterySettingsClick: () -> Unit,
     onOpenAutoStartClick: () -> Unit,
+    onOpenNotificationSettingsClick: () -> Unit = {},
     onPauseClick: () -> Unit,
 ) {
     HomeContent(
@@ -53,10 +56,12 @@ fun MainScreen(
         protection = protection,
         screenTime = screenTime,
         budget = budget,
+        notificationAccess = notificationAccess,
         onLimitChange = onLimitChange,
         onEnableServiceClick = onEnableServiceClick,
         onOpenBatterySettingsClick = onOpenBatterySettingsClick,
         onOpenAutoStartClick = onOpenAutoStartClick,
+        onOpenNotificationSettingsClick = onOpenNotificationSettingsClick,
         onPauseClick = onPauseClick,
     )
 }
@@ -69,10 +74,12 @@ internal fun HomeContent(
     protection: ProtectionState,
     screenTime: ScreenTimeCounter.Snapshot,
     budget: DailyBudgetDay,
+    notificationAccess: NotificationAccess = NotificationAccess.Ready,
     onLimitChange: (Int) -> Unit,
     onEnableServiceClick: () -> Unit,
     onOpenBatterySettingsClick: () -> Unit,
     onOpenAutoStartClick: () -> Unit,
+    onOpenNotificationSettingsClick: () -> Unit = {},
     onPauseClick: () -> Unit,
 ) {
     var showSetupHelp by rememberSaveable { mutableStateOf(false) }
@@ -96,6 +103,13 @@ internal fun HomeContent(
                 Spacer(Modifier.height(22.dp))
                 ProtectionStrip(state = protection)
                 Spacer(Modifier.height(26.dp))
+                if (notificationAccess != NotificationAccess.Ready) {
+                    NotificationNotice(
+                        access = notificationAccess,
+                        onOpenSettings = onOpenNotificationSettingsClick,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                }
                 UsageLedger(screenTime = screenTime)
                 Spacer(Modifier.height(18.dp))
                 BudgetPanel(budget = budget, protection = protection, onLimitChange = onLimitChange)
@@ -151,6 +165,7 @@ private fun ScreenPreview(
                 onEnableServiceClick = {},
                 onOpenBatterySettingsClick = {},
                 onOpenAutoStartClick = {},
+                onOpenNotificationSettingsClick = {},
                 onPauseClick = {},
             )
         }

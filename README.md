@@ -46,7 +46,7 @@ Detection is based on visible text labels and view IDs, so it is heuristic. Russ
 
 ## Daily Feed Budget
 
-FeedBlocker 1.5 adds a single daily budget shared by TikTok recommendations and YouTube Shorts.
+FeedBlocker 1.7.0 keeps a single daily budget shared by TikTok recommendations and YouTube Shorts.
 
 - **Shared budget.** TikTok recommendations and YouTube Shorts draw from the same daily allowance.
 - **Configurable range.** The daily limit can be set from **0 to 180 minutes**, in **5-minute increments** (slider steps of 5 minutes). The default is **120 minutes**.
@@ -71,9 +71,11 @@ If Accessibility isn't enabled yet, the home screen shows a short reminder point
 
 **Permissions.** FeedBlocker requests only `POST_NOTIFICATIONS` and `RECEIVE_BOOT_COMPLETED`, and binds its service with `BIND_ACCESSIBILITY_SERVICE`. It does not request internet, network-state, overlay or foreground-service permissions. See [Security & Privacy](#security--privacy) for details.
 
+**Notification permission (Android 13+).** On the first launch of the app on Android 13 and later, FeedBlocker explains why it wants notifications (the ongoing protection status and its 5-minute pause action) and then opens Android's own permission dialog. Choosing **Not now** or denying the dialog is fine: feed blocking keeps working, only the status notification and its pause action are unavailable. FeedBlocker does not ask on every launch, and the home screen shows a persistent notice with an **Notification settings** button while notifications are off. The same notice appears when notifications or the FeedBlocker channel are disabled in Android settings. On Android 12 and lower no runtime permission is requested. If notifications are denied or the daily budget is exhausted, the notification is not shown (or is shown without the Pause action) rather than misreporting the state.
+
 ## Security & Privacy
 
-This section describes FeedBlocker 1.5 as implemented in this repository. It explains what the AccessibilityService permission allows in Android, what FeedBlocker actually does, and where those claims can be checked in the source. It is not a security certification.
+This section describes FeedBlocker 1.7.0 as implemented in this repository. It explains what the AccessibilityService permission allows in Android, what FeedBlocker actually does, and where those claims can be checked in the source. It is not a security certification.
 
 ### Why FeedBlocker needs AccessibilityService
 
@@ -85,7 +87,7 @@ This approach leaves the rest of TikTok and YouTube usable. FeedBlocker does not
 
 - **Target apps.** Events are requested only for the main TikTok package (`com.zhiliaoapp.musically`) and the main YouTube package (`com.google.android.youtube`). These are set in the service configuration and checked again in code. Events from other packages are ignored. Package variants such as TikTok Lite are not covered.
 - **Events.** `TYPE_WINDOW_STATE_CHANGED`, `TYPE_WINDOW_CONTENT_CHANGED` and `TYPE_VIEW_SCROLLED` — window state and content changes, and scrolling.
-- **UI information.** The service has window-content retrieval enabled (`canRetrieveWindowContent`). On a qualifying event it takes `rootInActiveWindow` — the accessibility node tree of the active window — and searches it by text and by view ID. It does not take screenshots or use the screen-capture API. The configuration also enables `flagRetrieveInteractiveWindows`, but the code does not call `getWindows()`; it reads only the active window.
+- **UI information.** The service has window-content retrieval enabled (`canRetrieveWindowContent`) and view-ID reporting (`flagReportViewIds`). On a qualifying event it takes `rootInActiveWindow` — the accessibility node tree of the active window — checks that `root.packageName` matches the package of the current event, and only then searches it by text and by view ID. A null or foreign root is ignored without action. The configuration does not request `flagRetrieveInteractiveWindows`, because the code reads only the active window and never calls `getWindows()`. It does not take screenshots or use the screen-capture API.
 - **What it looks for.** In TikTok: the Russian labels "Рекомендации" and "Друзья", the English labels "For You" and "Friends" (matched by accessibility text search, which is case-insensitive containment), and a few TikTok view IDs. In YouTube: the `reel_player_page_container` view ID. These are fixed interface markers in the code; the service only matches them and does not interpret the meaning of the text.
 - **What happens.** When the TikTok recommendation marker is present, the service tries to click the Friends tab; if that fails, it performs the system Back action. When YouTube's Shorts container is present, it performs Back. No other control actions are used.
 - **Scope of the check.** Detection runs against the accessibility tree of the active TikTok/YouTube window, not only a specially recognised feed screen. The same checks run throughout those apps, so the same label or ID appearing in another element — for example, the word "Рекомендации" in a message — could also match. The tree is not stored.
@@ -101,7 +103,7 @@ FeedBlocker has no account, no server and no analytics, advertising or tracking 
 - **What is stored locally.** Two app-private `SharedPreferences` files:
   - `feed_blocker_prefs` — `pause_until` and `pause_total` for the current temporary-access window (when it ends and the duration granted: normally 5 minutes, possibly less near the budget limit), plus the daily budget keys stored by `DailyBudgetStore`: `daily_budget_date` (local calendar date), `daily_budget_limit_minutes`, `daily_budget_used_minutes` and `daily_budget_locked`. A successful grant commits the updated budget state together with `pause_until` and `pause_total` in one `SharedPreferences` edit.
   - `screen_time_prefs` — four numeric usage totals (`st_day_value`, `st_week_value`, `st_month_value`, `st_year_value`) and four period keys (`st_day_period`, `st_week_period`, `st_month_period`, `st_year_period`: local day, ISO week, month, year) for the Estimated feed usage display (day/week/month/year). Each successful temporary-access grant adds the granted duration to these totals; the counter does not record what you viewed or measure actual viewing time.
-- **Android backup.** The manifest sets `allowBackup="true"` and defines no backup exclusions, so Android may include those two preference files in a device backup when backup is enabled. This is an operating-system feature, not a network transmission by FeedBlocker, and the files contain no accessibility information.
+- **Android backup.** The manifest sets `allowBackup="false"` and explicitly excludes every data domain from both Android's legacy backup (`android:fullBackupContent` → `res/xml/backup_rules.xml`) and Android 12+ cloud backup and device-to-device transfer (`android:dataExtractionRules` → `res/xml/data_extraction_rules.xml`). No FeedBlocker data is meant to leave the device through Android Backup, and there is no backup or migration feature. This is a best-effort configuration: `allowBackup` is honoured by AOSP, but Android/OEM device-to-device and vendor migration tools are not guaranteed to respect every declaration on every device. FeedBlocker does not claim that `allowBackup="false"` is enforced identically by all OEMs.
 
 **Permissions.** The source manifest declares only:
 
@@ -139,7 +141,7 @@ These are possible ways to check the app, not audits that FeedBlocker has comple
 
 ## What happens after a reboot
 
-Android automatically re-binds an AccessibilityService that was already enabled in system settings — the app doesn't need to do anything for that. The only thing that doesn't survive a reboot is the ongoing notification (it's a regular notification, not tied to a foreground service), so `BootReceiver` quietly re-shows it if protection should be active. It never opens `MainActivity` on boot.
+Android automatically re-binds an AccessibilityService that was already enabled in system settings — the app doesn't need to do anything for that. AlarmManager alarms and the ongoing notification (a regular notification, not tied to a foreground service) do not survive a reboot, so `BootReceiver` reconciles them with the persisted state: it re-shows the active or paused notification when the service is enabled and notifications are allowed, and re-schedules the pause-end alarm while a pause is still active. It never opens `MainActivity` on boot.
 
 ## Installation
 
@@ -160,6 +162,17 @@ cd FeedBlocker
 ```
 
 Requires JDK 17+ and the Android SDK (`compileSdk 36`, `minSdk 26`). Gradle will pull dependencies from Google's and Maven Central's repositories on first run.
+
+**Release signing.** Release builds are signed with the existing FeedBlocker key and are not reproducible without its password, which is deliberately not stored in the repository. Put these in the user-level `~/.gradle/gradle.properties` (or the environment):
+
+```properties
+FEEDBLOCKER_KEYSTORE_PATH=<path to the existing keystore outside the repository>
+FEEDBLOCKER_KEY_ALIAS=<existing key alias>
+FEEDBLOCKER_KEYSTORE_PASSWORD=<keystore password>
+FEEDBLOCKER_KEY_PASSWORD=<key password>
+```
+
+If any value is missing, `assembleRelease` fails with an explicit message instead of producing an unsigned or debug-signed file. Never commit a keystore or password. The release APK is written to `app/release/FeedBlocker_v1.7.0.apk`.
 
 **Tech stack**
 
@@ -212,7 +225,7 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 ### Дневной бюджет ленты
 
-В FeedBlocker 1.5 добавлен единый дневной бюджет для рекомендаций TikTok и YouTube Shorts.
+В FeedBlocker 1.7.0 сохранён единый дневной бюджет для рекомендаций TikTok и YouTube Shorts.
 
 - **Общий бюджет.** Рекомендации TikTok и YouTube Shorts расходуют один и тот же дневной лимит.
 - **Настраиваемый диапазон.** Дневной лимит можно задать от **0 до 180 минут** с шагом **5 минут**. По умолчанию — **120 минут**.
@@ -237,9 +250,11 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 **Разрешения.** FeedBlocker запрашивает только `POST_NOTIFICATIONS` и `RECEIVE_BOOT_COMPLETED`, а его сервис привязан через `BIND_ACCESSIBILITY_SERVICE`. Разрешений на интернет, состояние сети, поверх других окон и foreground-сервис нет. Подробности — в разделе [«Безопасность и конфиденциальность»](#безопасность-и-конфиденциальность).
 
+**Разрешение на уведомления (Android 13+).** При первом запуске приложения на Android 13 и новее FeedBlocker объясняет, зачем ему уведомления (постоянный статус защиты и кнопка паузы на 5 минут), и затем открывает системный диалог разрешения. Выбрать «Не сейчас» или отклонить диалог можно: блокировка ленты продолжает работать, становятся недоступны только постоянное уведомление и кнопка паузы. FeedBlocker не спрашивает при каждом запуске, а пока уведомления выключены, на главном экране показывается постоянное напоминание с кнопкой «Настройки уведомлений». Оно же появляется, если уведомления или канал FeedBlocker выключены в настройках Android. На Android 12 и ниже разрешение не запрашивается. Если уведомления запрещены или дневной бюджет исчерпан, уведомление не показывается (или показывается без кнопки «Пауза»), а не сообщает неверное состояние.
+
 ### Безопасность и конфиденциальность
 
-В этом разделе описана FeedBlocker 1.5 в том виде, в каком она реализована в этом репозитории. Он объясняет, что разрешение AccessibilityService позволяет в Android, что FeedBlocker делает на самом деле и где это можно проверить по исходному коду. Это не аттестация безопасности.
+В этом разделе описана FeedBlocker 1.7.0 в том виде, в каком она реализована в этом репозитории. Он объясняет, что разрешение AccessibilityService позволяет в Android, что FeedBlocker делает на самом деле и где это можно проверить по исходному коду. Это не аттестация безопасности.
 
 #### Зачем FeedBlocker нужен AccessibilityService
 
@@ -251,7 +266,7 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 - **Целевые приложения.** События запрашиваются только для основного пакета TikTok (`com.zhiliaoapp.musically`) и основного пакета YouTube (`com.google.android.youtube`). Они указаны в конфигурации сервиса и дополнительно проверяются в коде. События других пакетов игнорируются. Варианты вроде TikTok Lite не охватываются.
 - **События.** `TYPE_WINDOW_STATE_CHANGED`, `TYPE_WINDOW_CONTENT_CHANGED` и `TYPE_VIEW_SCROLLED` — изменение состояния окна и его содержимого, а также прокрутка.
-- **Информация об интерфейсе.** В сервисе включён доступ к содержимому окна (`canRetrieveWindowContent`). По подходящему событию он получает `rootInActiveWindow` — дерево узлов доступности активного окна — и ищет в нём по тексту и по view ID. Скриншоты не делаются, API захвата экрана не используется. В конфигурации также включён `flagRetrieveInteractiveWindows`, но код не вызывает `getWindows()` и читает только активное окно.
+- **Информация об интерфейсе.** В сервисе включён доступ к содержимому окна (`canRetrieveWindowContent`) и передача view ID (`flagReportViewIds`). По подходящему событию он получает `rootInActiveWindow` — дерево узлов доступности активного окна, — проверяет, что `root.packageName` совпадает с пакетом текущего события, и только затем ищет в нём по тексту и по view ID. Нулевой или чужой корень игнорируется без действий. В конфигурации нет `flagRetrieveInteractiveWindows`, потому что код читает только активное окно и никогда не вызывает `getWindows()`. Скриншоты не делаются, API захвата экрана не используется.
 - **Что ищется.** В TikTok — русские подписи «Рекомендации» и «Друзья», английские подписи «For You» и «Friends» (поиск по тексту доступности без учёта регистра по подстроке) и несколько view ID TikTok. В YouTube — view ID `reel_player_page_container`. Это заданные в коде метки интерфейса; сервис лишь сопоставляет их и не анализирует смысл текста.
 - **Что происходит.** Если найден маркер рекомендаций TikTok, сервис пытается нажать вкладку «Друзья»; если это не удалось, он выполняет системное действие «Назад». Если найден контейнер Shorts в YouTube, он выполняет «Назад». Других действий управления нет.
 - **Область проверки.** Проверка идёт по дереву доступности активного окна TikTok или YouTube, а не только по отдельно распознанному экрану ленты. Те же проверки работают по всему приложению, поэтому такая же подпись или ID в другом элементе — например, слово «Рекомендации» в сообщении — тоже может совпасть. Дерево не сохраняется.
@@ -267,7 +282,7 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 - **Что хранится локально.** Два приватных файла `SharedPreferences` приложения:
   - `feed_blocker_prefs` — `pause_until` и `pause_total` для текущего окна временного доступа (когда оно закончится и какая длительность выдана: обычно 5 минут, возможно меньше при остатке бюджета), а также ключи дневного бюджета, которые хранит `DailyBudgetStore`: `daily_budget_date` (локальная календарная дата), `daily_budget_limit_minutes`, `daily_budget_used_minutes` и `daily_budget_locked`. Успешная выдача фиксирует обновлённое состояние бюджета вместе с `pause_until` и `pause_total` одной операцией записи `SharedPreferences`.
   - `screen_time_prefs` — четыре числовых итога использования (`st_day_value`, `st_week_value`, `st_month_value`, `st_year_value`) и четыре ключа периода (`st_day_period`, `st_week_period`, `st_month_period`, `st_year_period`: локальные день, ISO-неделя, месяц, год) для показателя «Оценка использования ленты» за день/неделю/месяц/год. Каждое успешное предоставление временного доступа добавляет выданную длительность в эти итоги; счётчик не записывает, что вы смотрели, и не измеряет фактическое время просмотра.
-- **Резервное копирование Android.** В манифесте указано `allowBackup="true"` и не задано исключений для резервного копирования, поэтому Android может включить эти два файла настроек в резервную копию устройства, если резервное копирование у вас включено. Это функция операционной системы, а не передача данных по сети самим FeedBlocker; информации об интерфейсе в этих файлах нет.
+- **Резервное копирование Android.** В манифесте указано `allowBackup="false"`, а все домены данных явно исключены и из старого резервного копирования Android (`android:fullBackupContent` → `res/xml/backup_rules.xml`), и из облачного резервного копирования Android 12+ и переноса данных между устройствами (`android:dataExtractionRules` → `res/xml/data_extraction_rules.xml`). Данные FeedBlocker не должны покидать устройство через Android Backup; функции резервного копирования или миграции у приложения нет. Это защитная мера, но не гарантия: `allowBackup` соблюдается AOSP, однако Android/OEM-инструменты переноса между устройствами и вендорская миграция могут не учитывать каждое объявление на каждом устройстве. FeedBlocker не утверждает, что `allowBackup="false"` работает одинаково на всех OEM-устройствах.
 
 **Разрешения.** Исходный манифест объявляет только:
 
@@ -305,7 +320,7 @@ FeedBlocker использует **AccessibilityService** Android — тот ж�
 
 ### Что происходит после перезагрузки
 
-Android автоматически заново привязывает AccessibilityService, если он уже был включён в системных настройках; приложению ничего делать не нужно. После перезагрузки не сохраняется только постоянное уведомление (это обычное уведомление, не привязанное к foreground-сервису), поэтому `BootReceiver` тихо показывает его снова, если защита должна быть активна. Он никогда не открывает `MainActivity` при загрузке.
+Android автоматически заново привязывает AccessibilityService, если он уже был включён в системных настройках; приложению ничего делать не нужно. Будильники AlarmManager и постоянное уведомление (это обычное уведомление, не привязанное к foreground-сервису) перезагрузку не переживают, поэтому `BootReceiver` согласует их с сохранённым состоянием: снова показывает уведомление «активен» или «на паузе», если сервис включён и уведомления разрешены, и заново ставит будильник окончания паузы, пока пауза активна. Он никогда не открывает `MainActivity` при загрузке.
 
 ### Известные ограничения
 

@@ -17,6 +17,10 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
         private const val MIN_INTERVAL_MS = 800L
         private const val PAUSE_CACHE_MS = 1000L
         private const val SLOW_EVENT_MS = 16L
+
+        /** A root is safe to inspect only when it belongs to the package of the current event. */
+        internal fun rootMatchesEvent(rootPackage: String?, eventPackage: String): Boolean =
+            rootPackage != null && rootPackage == eventPackage
     }
 
     private var isBlocking = false
@@ -55,6 +59,12 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
 
         val started = if (BuildConfig.DEBUG) now else 0L
         val root = rootInActiveWindow ?: return
+        if (!rootMatchesEvent(root.packageName?.toString(), packageName)) {
+            // The active window can belong to another app (e.g. an overlay or a transition).
+            // Never inspect or act on a tree that does not belong to the event's package.
+            recycleNode(root)
+            return
+        }
         try {
             when (packageName) {
                 TIKTOK_PACKAGE -> handleTikTok(root)
@@ -145,24 +155,20 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun clickNodeOrClickableParent(node: AccessibilityNodeInfo): Boolean {
-        if (node.isClickable) {
-            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            return true
-        }
-        var parent = node.parent
-        while (parent != null) {
-            if (parent.isClickable) {
-                parent.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                recycleNode(parent)
-                return true
-            }
-            val next = parent.parent
-            recycleNode(parent)
-            parent = next
-        }
-        return false
-    }
+    /**
+     * Tries the node itself, then each clickable ancestor, until ACTION_CLICK really returns
+     * true. A clickable node can refuse the click; its result must not be reported as success,
+     * so the search continues to a clickable parent. Nodes the search obtained via parent
+     * are recycled before moving on or returning. The starting node is owned by the caller.
+     */
+    private fun clickNodeOrClickableParent(node: AccessibilityNodeInfo): Boolean =
+        clickFirstClickable(
+            start = node,
+            isClickable = { it.isClickable },
+            performClick = { it.performAction(AccessibilityNodeInfo.ACTION_CLICK) },
+            parentOf = { it.parent },
+            recycle = { recycleNode(it) },
+        )
 
     private fun handleYouTube(root: AccessibilityNodeInfo) {
         val shortsNodes = root.findAccessibilityNodeInfosByViewId(
@@ -198,11 +204,54 @@ class FeedBlockerAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         lastPauseCheckElapsed = 0L
+        // Re-enabling the service restores the status notification, including an active pause
+        // and its pause-end alarm, from persisted state.
+        NotificationSync.sync(this)
         Log.d(TAG, "Сервис запущен и подключён")
+    }
+
+    override fun onUnbind(intent: android.content.Intent?): Boolean {
+        // Called by Android when the service is disabled/unbound. Do not rely on onDestroy()
+        // for this: it is not guaranteed to run. Blocking itself stops with the service.
+        NotificationHelper.dismissNotification(this)
+        return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacks(resetBlockingFlag)
+        // Extra safety net for the disabled-service case; onUnbind is the primary signal.
+        NotificationHelper.dismissNotification(this)
+    }
+
+}
+
+/**
+ * Shared by [FeedBlockerAccessibilityService.clickNodeOrClickableParent]; kept generic so the
+ * click-result policy can be unit-tested without Android node objects.
+ */
+internal inline fun <T> clickFirstClickable(
+    start: T,
+    isClickable: (T) -> Boolean,
+    performClick: (T) -> Boolean,
+    parentOf: (T) -> T?,
+    recycle: (T) -> Unit,
+): Boolean {
+    var current = start
+    var ownedBySearch = false
+    while (true) {
+        if (isClickable(current) && performClick(current)) {
+            if (ownedBySearch) recycle(current)
+            return true
+        }
+        val parent = parentOf(current)
+        if (parent == null) {
+            // The starting node belongs to the caller; only search-owned nodes are recycled here.
+            if (ownedBySearch) recycle(current)
+            return false
+        }
+        if (ownedBySearch) recycle(current)
+        current = parent
+        ownedBySearch = true
     }
 }

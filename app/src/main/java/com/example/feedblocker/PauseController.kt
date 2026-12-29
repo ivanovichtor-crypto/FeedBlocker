@@ -20,7 +20,7 @@ object PauseController {
         val grant = DailyBudgetStore.grantAccess(context) ?: return null
         ScreenTimeCounter.add(context, grant.grantedMillis)
         PauseEndScheduler.schedule(context)
-        NotificationHelper.showPausedNotification(context)
+        NotificationSync.sync(context)
         return grant
     }
 

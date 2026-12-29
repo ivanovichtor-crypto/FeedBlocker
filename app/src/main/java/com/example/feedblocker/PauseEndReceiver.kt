@@ -29,7 +29,17 @@ object PauseEndScheduler {
         val triggerAt = PrefsHelper.getPauseUntil(context)
         val pendingIntent = buildPendingIntent(context)
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        if (triggerAt <= System.currentTimeMillis()) {
+            // No active pause: never fire a stale pause-end broadcast.
+            alarmManager.cancel(pendingIntent)
+            return
+        }
         alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
+    }
+
+    fun cancel(context: Context) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.cancel(buildPendingIntent(context))
     }
 
     private fun buildPendingIntent(context: Context): PendingIntent {
@@ -47,13 +57,11 @@ object PauseEndScheduler {
 class PauseEndReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (PrefsHelper.isPaused(context)) return // пауза всё ещё активна — ничего не делаем
-
-        if (AccessibilityStatus.isEnabled(context)) {
-            NotificationHelper.createNotificationChannel(context)
-            NotificationHelper.showActiveNotification(context)
-        } else {
-            NotificationHelper.dismissNotification(context)
+        if (PrefsHelper.isPaused(context)) {
+            // The pause is still active; make sure its alarm is not lost.
+            PauseEndScheduler.schedule(context)
+            return
         }
+        NotificationSync.sync(context)
     }
 }

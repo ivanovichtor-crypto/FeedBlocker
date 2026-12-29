@@ -98,4 +98,18 @@
     <string name="notification_pause_action">Pause for 5 minutes</string>
     <string name="notification_paused_title">FeedBlocker is paused</string>
     <string name="notification_paused_body">Blocking is off for 5 minutes</string>
+    <string name="notification_pause_unavailable">Temporary access is unavailable right now: the daily budget is spent or a pause is already active.</string>
+
+    <!-- Notification permission (Android 13+) -->
+    <string name="notification_rationale_title">Allow notifications?</string>
+    <string name="notification_rationale_body">FeedBlocker shows one ongoing notification that protection is active, and lets you take a 5-minute pause from it. That is the only reason it asks for notifications. Blocking works without them.</string>
+    <string name="notification_rationale_allow">Allow</string>
+    <string name="notification_rationale_not_now">Not now</string>
+    <string name="notification_denied_title">Notifications are off</string>
+    <string name="notification_denied_body">That’s fine — you can keep using FeedBlocker. Blocking will continue to work, but the status notification and its pause action will be unavailable. You can turn notifications on later in Android settings.</string>
+    <string name="notification_denied_settings">Open settings</string>
+    <string name="notification_denied_close">Close</string>
+    <string name="notification_off_title">Notifications are off</string>
+    <string name="notification_off_body">Blocking still works. The ongoing notification and its pause action are unavailable; you can enable them in notification settings.</string>
+    <string name="notification_off_action">Notification settings</string>
 </resources>
