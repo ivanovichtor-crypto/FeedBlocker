@@ -77,6 +77,31 @@ If Accessibility isn't enabled yet, the home screen shows a short reminder point
 
 This section describes FeedBlocker 1.7.0 as implemented in this repository. It explains what the AccessibilityService permission allows in Android, what FeedBlocker actually does, and where those claims can be checked in the source. It is not a security certification.
 
+## Security Review
+
+FeedBlocker 1.7.0 was scanned using **MobSF 4.7.2** on December 30, 2026.
+
+**Results:**
+- Security Score: **85/100 (Grade A — Low Risk)**
+- High-severity findings: **0**
+- Detected trackers: **0 out of 432 signatures**
+
+### About Android Permissions
+
+MobSF classifies `POST_NOTIFICATIONS` as a `dangerous` permission. This is an Android permission category, not an indication that notifications are harmful or that the application is malicious. Android requires explicit user consent before an app can post notifications on Android 13 and later.
+
+FeedBlocker uses notifications only to display protection status and provide pause controls. It does not use this permission to read the user's notifications or messages.
+
+`RECEIVE_BOOT_COMPLETED` is used to restore the protection status notification after device restart. Other detected permissions are related to AndroidX internal receiver protection.
+
+### Privacy
+
+FeedBlocker processes accessibility information locally on the device. It does not require an account, does not transmit screen content to a remote server, and does not include analytics or advertising trackers.
+
+The scan is an automated static analysis, not a formal security certification or a guarantee that the application is vulnerability-free.
+
+The original MobSF report is available in this repository.
+
 ### Why FeedBlocker needs AccessibilityService
 
 FeedBlocker's task is to recognise a specific screen — TikTok's recommendation feed or the YouTube Shorts player — and immediately leave it. Android's app-usage statistics can tell an app which app is in the foreground and for how long, but not which tab or screen is open. FeedBlocker therefore has to inspect on-screen interface elements, and AccessibilityService is the Android API for this.
